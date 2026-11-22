@@ -1,0 +1,1927 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WHBot Pro - نظام إدارة حسابات وحملات الواتساب وتصنيف العملاء</title>
+    <!-- Google Fonts: Cairo -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Font Awesome 6.5 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- SheetJS for Excel -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <!-- Socket.io -->
+    <script src="/socket.io/socket.io.js"></script>
+    <!-- Chart.js for Interactive Visual Analytics -->
+    <script src="/js/chart.min.js"></script>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <div class="app-layout">
+        <!-- Sidebar Navigation -->
+        <aside class="sidebar">
+            <div class="brand">
+                <div class="brand-icon">
+                    <i class="fa-brands fa-whatsapp"></i>
+                </div>
+                <div class="brand-text">
+                    <h2>WHBot <span>Pro</span></h2>
+                    <p>نظام إدارة الحملات وتعدد الأرقام</p>
+                </div>
+            </div>
+
+            <!-- Active Account Selector / Switcher with Profile Picture -->
+            <div class="account-selector-box">
+                <div class="branch-selector-header">
+                    <label><i class="fa-solid fa-store text-emerald"></i> الفرع النشط حالياً:</label>
+                    <span class="branch-status-dot online" id="sidebarBranchStatusDot"></span>
+                </div>
+                <div class="custom-select-wrapper">
+                    <select id="activeAccountSelect" onchange="handleAccountSwitch(this.value)">
+                        <option value="all">كل الأرقام المسجلة</option>
+                    </select>
+                </div>
+                <div class="branch-mini-info" id="sidebarBranchMiniInfo">
+                    <span id="sidebarBranchPhone">--</span>
+                    <span class="branch-safe-quota" id="sidebarBranchQuota" title="الرصيد الآمن المتبقي اليوم">الرصيد: --</span>
+                </div>
+            </div>
+
+            <nav class="nav-menu">
+                <a href="#overview" class="nav-item active" data-tab="overview">
+                    <i class="fa-solid fa-chart-pie"></i>
+                    <span>لوحة المؤشرات والتحليلات</span>
+                </a>
+                <a href="#accounts" class="nav-item" data-tab="accounts">
+                    <i class="fa-solid fa-sim-card"></i>
+                    <span>الفروع وأرقام الواتساب</span>
+                    <span class="badge-count" id="navAccountsCount">0</span>
+                </a>
+                <a href="#inbox" class="nav-item" data-tab="inbox">
+                    <i class="fa-solid fa-inbox"></i>
+                    <span>المحادثات والرسائل المباشرة</span>
+                    <span class="badge-count" id="navInboxCount">0</span>
+                </a>
+                <a href="#autoreply" class="nav-item" data-tab="autoreply">
+                    <i class="fa-solid fa-robot"></i>
+                    <span>الرد الآلي الذكي (Chatbot أسعار)</span>
+                    <span class="badge-count" id="navAutoReplyCount">0</span>
+                </a>
+                <a href="#contacts" class="nav-item" data-tab="contacts">
+                    <i class="fa-solid fa-address-book"></i>
+                    <span>جهات الاتصال (أفراد)</span>
+                    <span class="badge-count" id="navContactsCount">0</span>
+                </a>
+                <a href="#groups" class="nav-item" data-tab="groups">
+                    <i class="fa-solid fa-comments"></i>
+                    <span>مجموعات الواتساب (جروبات)</span>
+                    <span class="badge-count" id="navGroupsCount">0</span>
+                </a>
+                <a href="#campaigns" class="nav-item" data-tab="campaigns">
+                    <i class="fa-solid fa-paper-plane"></i>
+                    <span>الحملات والجدولة والأمان</span>
+                </a>
+                <a href="#sequences" class="nav-item" data-tab="sequences">
+                    <i class="fa-solid fa-layer-group"></i>
+                    <span>سلاسل الرسائل والترتيب</span>
+                </a>
+                <a href="#logs" class="nav-item" data-tab="logs">
+                    <i class="fa-solid fa-clock-rotate-left"></i>
+                    <span>سجل الإرسال الحي</span>
+                </a>
+                <a href="#quicksend" class="nav-item" data-tab="quicksend">
+                    <i class="fa-solid fa-bolt"></i>
+                    <span>إرسال تجريبي مباشر</span>
+                </a>
+                <a href="#guide" class="nav-item" data-tab="guide">
+                    <i class="fa-solid fa-shield-halved text-emerald"></i>
+                    <span>دليل العمل ومكافحة الحظر</span>
+                    <span class="badge" style="background:rgba(16,185,129,0.2); color:#10b981; font-size:0.7rem; padding:2px 6px; border-radius:4px; font-weight:700;">دليل الأمان</span>
+                </a>
+            </nav>
+
+            <div class="sidebar-footer">
+                <div class="footer-badge">
+                    <span class="pulse-indicator"></span>
+                    <span>النظام يعمل محلياً وآمن</span>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="main-content">
+            <!-- Topbar with WhatsApp Live Profile Badge -->
+            <header class="topbar">
+                <div class="topbar-info">
+                    <h1 id="pageTitle">لوحة المؤشرات والتحليلات</h1>
+                    <p id="pageSubtitle" class="topbar-sub">نظرة شاملة على أداء حساباتك وحملات الإرسال النشطة</p>
+                </div>
+
+                <!-- Live Connected Identity Pill (Branch Badge) -->
+                <div class="topbar-identity-pill" id="topbarIdentityPill" onclick="switchTab('accounts')" title="اضغط لإدارة الفروع والأرقام">
+                    <img id="topbarAvatarImg" src="" alt="" class="topbar-avatar" style="display:none;">
+                    <div id="topbarAvatarFallback" class="topbar-avatar fallback">
+                        <i class="fa-brands fa-whatsapp"></i>
+                    </div>
+                    <div class="topbar-identity-meta">
+                        <div class="branch-label-tag"><i class="fa-solid fa-store"></i> الفرع النشط</div>
+                        <strong id="topbarAccountName">جاري الفحص...</strong>
+                        <span id="topbarAccountPhone">--</span>
+                    </div>
+                    <span class="status-dot disconnected" id="topbarStatusDot"></span>
+                </div>
+
+                <div class="topbar-actions">
+                    <!-- Campaign Reminder & Peak Ticker Quick Button -->
+                    <button class="btn btn-reminder-pill" id="reminderNotificationBtn" onclick="scrollToReminderOrCampaigns()" title="تذكيرات مواعيد الحملات والذروة">
+                        <i class="fa-solid fa-bell text-warning"></i>
+                        <span id="reminderBtnText">تذكيرات الحملات</span>
+                        <span class="badge-reminder-count" id="reminderCountBadge" style="display:none;">0</span>
+                    </button>
+                    <!-- Audio chime toggle -->
+                    <button class="btn btn-icon-subtle" id="audioChimeToggleBtn" onclick="toggleAudioChime()" title="تشغيل/كتم جرس التنبيه">
+                        <i class="fa-solid fa-volume-high" id="audioChimeIcon"></i>
+                    </button>
+                    <button class="btn btn-primary" onclick="showCreateCampaignModal()">
+                        <i class="fa-solid fa-plus"></i> إنشاء حملة
+                    </button>
+                    <button class="btn btn-secondary btn-icon" onclick="refreshCurrentTab()" title="تحديث البيانات">
+                        <i class="fa-solid fa-rotate-right"></i>
+                    </button>
+                </div>
+            </header>
+
+            <!-- Notifications Toast Container -->
+            <div id="alertContainer" class="alert-container"></div>
+
+            <!-- Campaign Reminder & Commercial Peak Hours Ticker Bar -->
+            <div id="campaignReminderBanner" class="campaign-reminder-ticker" style="display: none;">
+                <div class="ticker-inner">
+                    <div class="ticker-badge" id="tickerBadge">
+                        <i class="fa-solid fa-hourglass-half"></i> <span id="tickerBadgeText">تذكير الحملة</span>
+                    </div>
+                    <div class="ticker-info">
+                        <span id="tickerTitle" class="ticker-title">حملة مجدولة قادمة</span>:
+                        <span id="tickerMessage" class="ticker-msg">جاري الحساب...</span>
+                    </div>
+                    <div class="ticker-actions">
+                        <button class="btn btn-xs btn-primary" id="tickerRunNowBtn" onclick="runUpcomingCampaignNow()" style="display:none;">
+                            <i class="fa-solid fa-bolt"></i> تشغيل الآن
+                        </button>
+                        <button class="btn btn-xs btn-outline" id="tickerOpenBtn" onclick="openUpcomingCampaignDetails()">
+                            <i class="fa-solid fa-eye"></i> عرض
+                        </button>
+                        <button class="btn btn-xs btn-subtle" onclick="dismissReminderTicker()" title="إخفاء التنبيه مؤقتاً">
+                            <i class="fa-solid fa-xmark"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Sticky Active Campaign Live Progress & Instant Control Bar -->
+            <div id="activeCampaignBanner" class="active-campaign-banner" style="display: none;">
+                <div class="banner-top-row">
+                    <div class="banner-info-left">
+                        <div class="banner-status-tag" id="bannerStatusTag">
+                            <span class="live-pulse-dot" id="bannerPulseDot"></span>
+                            <span id="bannerStatusText">جاري الإرسال المباشر</span>
+                        </div>
+                        <h3 id="bannerCampaignTitle" class="banner-campaign-title">اسم الحملة النشطة</h3>
+                        <div class="banner-metadata">
+                            <span><i class="fa-solid fa-sim-card text-emerald"></i> الحساب: <strong id="bannerAccountName">--</strong></span>
+                            <span><i class="fa-solid fa-users text-blue"></i> تقدم الإرسال: <strong id="bannerCurrentProgress">0</strong> من <strong id="bannerTotalTargets">0</strong></span>
+                            <span id="bannerRestingCountdownWrapper" class="resting-pill" style="display: none;">
+                                <i class="fa-solid fa-bed text-orange"></i> <span id="bannerRestingCountdownText">استراحة أمان</span>
+                            </span>
+                        </div>
+                    </div>
+                    <div class="banner-controls-right">
+                        <button id="btnBannerPauseResume" class="btn btn-warning" onclick="toggleActiveCampaignPause()">
+                            <i class="fa-solid fa-pause"></i> <span id="btnBannerPauseResumeText">إيقاف مؤقت</span>
+                        </button>
+                        <button id="btnBannerCancel" class="btn btn-danger" onclick="cancelActiveCampaignDirect()">
+                            <i class="fa-solid fa-ban"></i> <span>إلغاء الحملة فوراً</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="banner-progress-bar-container">
+                    <div class="banner-progress-track">
+                        <div id="bannerProgressBarFill" class="banner-progress-fill" style="width: 0%;"></div>
+                    </div>
+                    <div class="banner-progress-metrics">
+                        <div class="metrics-left">
+                            <span class="progress-percent" id="bannerProgressPercent">0%</span>
+                            <span class="progress-sub-info" id="bannerProgressSubInfo">جاري الإرسال بأمان...</span>
+                        </div>
+                        <div class="metrics-right">
+                            <span class="metric-badge success"><i class="fa-solid fa-circle-check"></i> نجح: <strong id="bannerSentCount">0</strong></span>
+                            <span class="metric-badge danger"><i class="fa-solid fa-circle-xmark"></i> فشل: <strong id="bannerFailedCount">0</strong></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab 1: Overview & Analytics -->
+            <section id="tab-overview" class="tab-pane active">
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-icon icon-emerald">
+                            <i class="fa-solid fa-sim-card"></i>
+                        </div>
+                        <div class="stat-info">
+                            <span class="stat-label">أرقام الواتساب المسجلة</span>
+                            <h3 class="stat-value" id="statTotalAccounts">0</h3>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon icon-blue">
+                            <i class="fa-solid fa-users"></i>
+                        </div>
+                        <div class="stat-info">
+                            <span class="stat-label">إجمالي جهات الاتصال (أفراد)</span>
+                            <h3 class="stat-value" id="statTotalIndividuals">0</h3>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon icon-cyan">
+                            <i class="fa-solid fa-comments"></i>
+                        </div>
+                        <div class="stat-info">
+                            <span class="stat-label">مجموعات الواتساب (جروبات)</span>
+                            <h3 class="stat-value" id="statTotalGroups">0</h3>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon icon-purple">
+                            <i class="fa-solid fa-circle-check"></i>
+                        </div>
+                        <div class="stat-info">
+                            <span class="stat-label">نسبة نجاح التسليم</span>
+                            <h3 class="stat-value"><span id="statSuccessRate">100</span>%</h3>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Accounts Fast-Switch Ribbon -->
+                <div class="card mb-4">
+                    <div class="card-header flex-between">
+                        <div>
+                            <h3><i class="fa-solid fa-mobile-screen text-emerald"></i> حالة أرقام الواتساب المرتبطة</h3>
+                            <p class="subtitle">يظهر هنا اسم الرقم ورقمه وصورته على الواتساب</p>
+                        </div>
+                        <button class="btn btn-sm btn-primary" onclick="showAddAccountModal()">
+                            <i class="fa-solid fa-plus"></i> إضافة رقم جديد
+                        </button>
+                    </div>
+                    <div id="overviewAccountsQuickGrid" class="accounts-mini-grid"></div>
+                </div>
+
+                <!-- Interactive Visual Analytics Charts -->
+                <div class="charts-grid mb-4">
+                    <!-- Chart 1: Contacts Health & Structure -->
+                    <div class="chart-card">
+                        <div class="chart-card-header">
+                            <h3><i class="fa-solid fa-chart-pie text-cyan"></i> جودة وهيكل جهات الاتصال (أمان الحظر)</h3>
+                            <span class="chart-card-badge">مستوى الأمان</span>
+                        </div>
+                        <div class="chart-container-wrapper">
+                            <canvas id="chartContactsStructure"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Chart 2: Customers by Tag Bar Chart -->
+                    <div class="chart-card">
+                        <div class="chart-card-header">
+                            <h3><i class="fa-solid fa-chart-column text-blue"></i> توزيع العملاء حسب التصنيف (CRM)</h3>
+                            <button class="btn btn-sm btn-secondary" onclick="switchTab('contacts')">إدارة التصنيفات</button>
+                        </div>
+                        <div class="chart-container-wrapper">
+                            <canvas id="chartTagsBreakdown"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Chart 3: Messages Delivery Performance -->
+                    <div class="chart-card">
+                        <div class="chart-card-header">
+                            <h3><i class="fa-solid fa-circle-check text-emerald"></i> نسبة نجاح تسليم الرسائل</h3>
+                            <span class="chart-card-badge" id="chartDeliveryBadge">100% تسليم ناجح</span>
+                        </div>
+                        <div class="chart-container-wrapper">
+                            <canvas id="chartDeliveryRate"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Chart 4: Campaigns Activity & Status -->
+                    <div class="chart-card">
+                        <div class="chart-card-header">
+                            <h3><i class="fa-solid fa-paper-plane text-orange"></i> إحصائيات وحالات الحملات</h3>
+                            <span class="chart-card-badge">الحملات</span>
+                        </div>
+                        <div class="chart-container-wrapper">
+                            <canvas id="chartCampaignsStatus"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Safety & Error Analytics -->
+                <div class="grid-2-col mb-4">
+                    <div class="card">
+                        <div class="card-header">
+                            <h3><i class="fa-solid fa-shield-halved text-emerald"></i> آليات الأمان والحماية التلقائية</h3>
+                        </div>
+                        <div class="delivery-metrics">
+                            <div class="metric-row">
+                                <span>نظام التنويع التلقائي (Spintax & Zero-Width):</span>
+                                <span class="badge-success">مفعل لحماية الرقم</span>
+                            </div>
+                            <div class="metric-row">
+                                <span>فترات الراحة بين الدفعات (Cool-Down):</span>
+                                <span class="badge-success">مفعلة تلقائياً</span>
+                            </div>
+                            <div class="metric-row">
+                                <span>حماية الاستهداف بالاسم:</span>
+                                <span class="badge-success">موصى بها لتفادي الحظر</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header">
+                            <h3><i class="fa-solid fa-circle-exclamation text-orange"></i> سجل الاستجابة والأخطاء</h3>
+                        </div>
+                        <div class="delivery-metrics">
+                            <div class="metric-row">
+                                <span>إجمالي الرسائل الناجحة:</span>
+                                <strong class="text-emerald" id="statSentLogs">0</strong>
+                            </div>
+                            <div class="metric-row">
+                                <span>إجمالي الرسائل غير الناجحة:</span>
+                                <strong class="text-orange" id="statFailedLogs">0</strong>
+                            </div>
+                        </div>
+
+                        <div id="commonErrorsBox" class="mt-3" style="display:none;">
+                            <h4 style="font-size:0.85rem; color:#ef4444; margin-bottom:6px;">أسباب عدم وصول بعض الرسائل:</h4>
+                            <div id="commonErrorsList" style="font-size:0.8rem; color:#94a3b8;"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Recent Campaigns Summary -->
+                <div class="card mt-4">
+                    <div class="card-header flex-between">
+                        <h3><i class="fa-solid fa-list-check"></i> أحدث الحملات المجدولة</h3>
+                        <button class="btn btn-sm btn-outline" onclick="switchTab('campaigns')">عرض كل الحملات</button>
+                    </div>
+                    <div id="overviewRecentCampaigns" class="recent-list">
+                        <p class="empty-state">لا توجد حملات منشأة بعد.</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Tab 2: WhatsApp Accounts Management (Multi-Account) -->
+            <section id="tab-accounts" class="tab-pane">
+                <div class="flex-between mb-4">
+                    <div>
+                        <h2>إدارة أرقام وحسابات الواتساب</h2>
+                        <p class="subtitle">قم بربط وإدارة عدة أرقام واتساب في نفس الوقت، مع عرض تفاصيل وصور وبروفايل كل رقم وعزل جهات اتصاله ومجموعاته</p>
+                    </div>
+                    <button class="btn btn-primary" onclick="showAddAccountModal()">
+                        <i class="fa-solid fa-plus"></i> ربط رقم واتساب جديد
+                    </button>
+                </div>
+
+                <div id="accountsCardsGrid" class="accounts-cards-grid"></div>
+            </section>
+
+            <!-- Tab: Live Web Inbox (Two-Column Real-time Chat Per Branch) -->
+            <section id="tab-inbox" class="tab-pane">
+                <div class="inbox-container">
+                    <!-- Conversations List Column -->
+                    <div class="inbox-sidebar">
+                        <div class="inbox-search-header">
+                            <div class="inbox-branch-badge">
+                                <i class="fa-solid fa-store text-emerald"></i>
+                                <span>محادثات: <strong id="inboxCurrentBranchName">الفرع الحالي</strong></span>
+                            </div>
+                            <div class="inbox-search-input-wrapper">
+                                <i class="fa-solid fa-magnifying-glass"></i>
+                                <input type="text" id="inboxSearchInput" placeholder="بحث في المحادثات أو الأرقام..." oninput="filterInboxConversations(this.value)">
+                            </div>
+                        </div>
+
+                        <div class="inbox-conversations-list" id="inboxConversationsList">
+                            <div class="empty-state p-4 text-center">
+                                <i class="fa-solid fa-spinner fa-spin text-muted" style="font-size:24px;"></i>
+                                <p class="text-muted mt-2">جاري تحميل المحادثات...</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Active Chat Message Pane -->
+                    <div class="inbox-chat-pane" id="inboxChatPane">
+                        <!-- Empty placeholder view -->
+                        <div class="inbox-empty-view" id="inboxEmptyView">
+                            <div class="inbox-empty-icon">
+                                <i class="fa-brands fa-whatsapp"></i>
+                            </div>
+                            <h3>صندوق رسائل ومحادثات الفرع</h3>
+                            <p class="text-muted">اختر أي محادثة للرد الفوري على استفسارات الأسعار والطلبات دون فتح الهاتف.</p>
+                        </div>
+
+                        <!-- Active Chat Content (shown when conversation selected) -->
+                        <div class="inbox-active-chat" id="inboxActiveChat" style="display: none;">
+                            <div class="inbox-chat-header">
+                                <div class="inbox-recipient-meta">
+                                    <div class="inbox-chat-avatar" id="inboxActiveAvatar">
+                                        <i class="fa-solid fa-user"></i>
+                                    </div>
+                                    <div class="inbox-recipient-info">
+                                        <h4 id="inboxActiveName">اسم العميل</h4>
+                                        <div class="inbox-recipient-sub">
+                                            <span id="inboxActivePhone">--</span>
+                                            <span class="inbox-tag-pill" id="inboxActiveTag">عام</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="inbox-header-actions">
+                                    <button class="btn btn-sm btn-outline" id="inboxOpenWhatsAppBtn" title="فتح المحادثة في واتساب ويب">
+                                        <i class="fa-brands fa-whatsapp"></i> واتساب ويب
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Messages History Stream -->
+                            <div class="inbox-messages-stream" id="inboxMessagesStream">
+                                <!-- Messages bubbles rendered by JS -->
+                            </div>
+
+                            <!-- Quick Reply Chips -->
+                            <div class="inbox-quick-chips">
+                                <button type="button" class="quick-chip" onclick="insertQuickReply('أهلاً بحضرتك! منورنا، اتفضل تحت أمرك يا فندم.')">👋 ترحيب</button>
+                                <button type="button" class="quick-chip" onclick="insertQuickReply('قائمة أسعار اليوم متاحة طازة ومحدثة. تحب نبعتلك تفاصيل صنف معين؟')">📋 الأسعار اليوم</button>
+                                <button type="button" class="quick-chip" onclick="insertQuickReply('عنوان ومواعيد عمل الفرع من 9 صباحاً حتى 11 مساءً. شرفنا بزيارتك!')">📍 العنوان والمواعيد</button>
+                                <button type="button" class="quick-chip" onclick="insertQuickReply('طلبك جاهز للاستلام أو التوصيل يا فندم.')">✅ جاهز للاستلام</button>
+                            </div>
+
+                            <!-- Reply Composer Form -->
+                            <form class="inbox-reply-form" id="inboxReplyForm" onsubmit="handleSendInboxReply(event)">
+                                <div class="inbox-composer-row">
+                                    <textarea id="inboxReplyText" placeholder="اكتب ردك للعميل هنا... (اضغط Enter للإرسال)" rows="2" onkeydown="handleInboxTextareaKeyDown(event)"></textarea>
+                                    <div class="inbox-composer-buttons">
+                                        <label class="btn-attach-media" title="إرفاق صورة">
+                                            <i class="fa-solid fa-paperclip"></i>
+                                            <input type="file" id="inboxMediaInput" accept="image/*" style="display:none;" onchange="handleInboxMediaSelected(this)">
+                                        </label>
+                                        <button type="submit" class="btn btn-primary btn-send-inbox" id="inboxSendBtn" title="إرسال الرد">
+                                            <i class="fa-solid fa-paper-plane"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                                <div id="inboxMediaPreview" class="inbox-media-preview" style="display:none;">
+                                    <span id="inboxMediaFileName">صورة مرفقة</span>
+                                    <button type="button" onclick="clearInboxMediaAttachment()"><i class="fa-solid fa-xmark"></i></button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Tab: Smart Keyword Auto-Reply (Chatbot Per Branch) -->
+            <section id="tab-autoreply" class="tab-pane">
+                <div class="flex-between mb-4">
+                    <div>
+                        <h2><i class="fa-solid fa-robot text-emerald"></i> الرد الآلي الذكي (Chatbot أسعار الفرع)</h2>
+                        <p class="subtitle">يقوم النظام بالرد التلقائي على استفسارات الزبائن (سعر، بكام، العنوان، العروض) مع تأخير بشري ذكي يحمي الخط.</p>
+                    </div>
+                    <div class="header-actions-group">
+                        <button class="btn btn-primary" onclick="showCreateAutoReplyModal()">
+                            <i class="fa-solid fa-plus"></i> إضافة قاعدة رد آلي
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Interactive Bot Simulator Widget -->
+                <div class="card p-4 mb-4 bot-simulator-card">
+                    <div class="simulator-header">
+                        <h4><i class="fa-solid fa-flask-vial text-cyan"></i> تجربة واختبار الرد الآلي للفرع</h4>
+                        <span class="badge badge-cyan">محاكاة فورية</span>
+                    </div>
+                    <p class="text-secondary text-sm mb-3">اكتب أي عبارة قد يسألها العميل (مثل: "بكام كيلو الفراخ النهاردة؟" أو "عنوان المحل فين؟") لتتأكد من رد البوت.</p>
+                    <div class="simulator-input-row">
+                        <input type="text" id="botTestInput" class="form-control" placeholder="اكتب عبارة للتجربة... مثلاً: اسعار اليوم ايه؟">
+                        <button class="btn btn-secondary" onclick="testAutoReplyPhrase()">
+                            <i class="fa-solid fa-wand-magic-sparkles"></i> اختبار الرد الآن
+                        </button>
+                    </div>
+                    <div id="botTestResult" class="bot-test-result mt-3" style="display:none;"></div>
+                </div>
+
+                <!-- Rules Grid -->
+                <div class="card p-4">
+                    <div class="flex-between mb-3">
+                        <h4 class="card-title">قواعد الرد الآلي للفرع (<span id="autoRepliesCount">0</span>)</h4>
+                        <span class="badge badge-emerald" id="autoRepliesBranchBadge">الفرع الحالي</span>
+                    </div>
+                    <div class="auto-replies-list" id="autoRepliesList">
+                        <div class="empty-state p-4 text-center">
+                            <i class="fa-solid fa-spinner fa-spin text-muted" style="font-size:24px;"></i>
+                            <p class="text-muted mt-2">جاري تحميل قواعد الرد الآلي...</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Tab 3: Contacts & Groups Management -->
+            <section id="tab-contacts" class="tab-pane">
+                <div class="card">
+                    <!-- Active Account Context Ribbon -->
+                    <div class="contacts-sync-ribbon">
+                        <div class="sync-ribbon-text">
+                            <i class="fa-solid fa-arrows-rotate text-blue"></i>
+                            <div>
+                                <strong id="contactsAccountTitle">عرض جهات اتصال: كل الأرقام</strong>
+                                <p>الأسماء مسجلة ومحفوظة تماماً كما هي في الهاتف المتصل به.</p>
+                            </div>
+                        </div>
+                        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                            <button class="btn btn-success" id="btnBroadcastAll" onclick="startBroadcastToCurrentAccount()" title="إرسال رسالة أو حملة لكل جهات اتصال هذا الرقم دفعة واحدة مع التنويع الآمن">
+                                <i class="fa-solid fa-paper-plane"></i> إرسال حملة لكل جهات هذا الرقم
+                            </button>
+                            <button class="btn btn-primary" id="btnSyncContacts" onclick="syncActiveAccountWhatsApp()">
+                                <i class="fa-solid fa-rotate"></i> مزامنة الرقم النشط الآن
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Per-Account Dedicated Tabs Bar (Isolates Phonebooks & Groups) -->
+                    <div class="account-tabs-wrapper mb-3">
+                        <label class="account-tabs-label"><i class="fa-solid fa-mobile-screen-button text-emerald"></i> اختر الرقم لعرض جهات اتصاله ومجموعاته بشكل منعزل ومستقل تماماً:</label>
+                        <div class="account-pills-bar" id="contactsAccountTabsBar">
+                            <!-- Populated dynamically by JS -->
+                        </div>
+                    </div>
+
+                    <!-- Filter Type Segment (All / Individuals / Groups) -->
+                    <div class="contacts-segment-bar">
+                        <button class="segment-btn active" data-filter="all" onclick="setContactFilterType('all', this)">
+                            <i class="fa-solid fa-layer-group"></i> كل السجلات
+                        </button>
+                        <button class="segment-btn" data-filter="individuals" onclick="setContactFilterType('individuals', this)">
+                            <i class="fa-solid fa-user"></i> الأفراد فقط (<span id="countIndividualsBadge">0</span>)
+                        </button>
+                        <button class="segment-btn" data-filter="groups" onclick="setContactFilterType('groups', this)">
+                            <i class="fa-solid fa-users-rectangle"></i> مجموعات الواتساب فقط (<span id="countGroupsBadge">0</span>)
+                        </button>
+                    </div>
+
+                    <!-- Toolbar -->
+                    <div class="toolbar">
+                        <div class="toolbar-search">
+                            <div class="input-icon-wrapper">
+                                <i class="fa-solid fa-magnifying-glass"></i>
+                                <input type="text" id="contactSearchInput" placeholder="بحث بالاسم المسجل في الهاتف أو الرقم أو اسم المجموعة..." oninput="debounceContactSearch()">
+                            </div>
+                            <div class="filter-group">
+                                <label>حالة التسجيل:</label>
+                                <select id="contactSavedFilter" onchange="loadContacts(1)">
+                                    <option value="all">كل الأرقام</option>
+                                    <option value="saved">🟢 المسجلين في هاتفي فقط بالاسم</option>
+                                    <option value="unsaved">⚪ أرقام غير مسجلة بالاسم</option>
+                                </select>
+                            </div>
+                            <div class="filter-group">
+                                <label><i class="fa-solid fa-paper-plane text-emerald"></i> حالة المراسلة:</label>
+                                <select id="contactMessagedFilter" onchange="loadContacts(1)">
+                                    <option value="all">كل الحالات (الكل)</option>
+                                    <option value="never">🆕 عملاء جدد فقط (لم تصلهم رسائل بعد)</option>
+                                    <option value="messaged">💬 تمت مراسلتهم مسبقاً</option>
+                                </select>
+                            </div>
+                            <div class="filter-group">
+                                <label>التصنيف:</label>
+                                <select id="contactTagFilter" onchange="loadContacts(1)">
+                                    <option value="الكل">كل التصنيفات</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="toolbar-actions">
+                            <button class="btn btn-primary" onclick="showAddContactModal()">
+                                <i class="fa-solid fa-user-plus"></i> إضافة جهة
+                            </button>
+                            <button class="btn btn-success" onclick="showImportModal()">
+                                <i class="fa-solid fa-file-excel"></i> استيراد من Excel
+                            </button>
+                            <button class="btn btn-secondary" onclick="showManageTagsModal()">
+                                <i class="fa-solid fa-tags"></i> إدارة التصنيفات
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Bulk Actions Bar -->
+                    <div id="bulkActionsBar" class="bulk-bar" style="display: none;">
+                        <span>تم تحديد <strong id="selectedContactsCount">0</strong> جهة / مجموعة</span>
+                        <div class="bulk-controls">
+                            <select id="bulkTagSelect">
+                                <option value="">اختر تصنيف للتطبيق عليهم...</option>
+                            </select>
+                            <button class="btn btn-sm btn-primary" onclick="applyBulkTag()">تطبيق التصنيف</button>
+                            <button class="btn btn-sm btn-outline" onclick="createCampaignForSelected()">
+                                <i class="fa-solid fa-paper-plane"></i> إرسال حملة للمحددين
+                            </button>
+                            <button class="btn btn-sm btn-danger" onclick="clearSelection()">إلغاء التحديد</button>
+                        </div>
+                    </div>
+
+                    <!-- Contacts Table -->
+                    <div class="table-responsive">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th width="40"><input type="checkbox" id="selectAllCheckbox" onchange="toggleSelectAll(this)"></th>
+                                    <th>النوع</th>
+                                    <th>الاسم المسجل في الهاتف</th>
+                                    <th>رقم الهاتف / المعرف</th>
+                                    <th>الرقم التابع له</th>
+                                    <th>التصنيف</th>
+                                    <th>حالة المراسلة</th>
+                                    <th>ملاحظات / أعضاء</th>
+                                    <th width="120">إجراءات</th>
+                                </tr>
+                            </thead>
+                            <tbody id="contactsTableBody">
+                                <tr>
+                                    <td colspan="9" class="text-center p-4">جاري تحميل جهات الاتصال...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="pagination-wrapper" id="contactsPagination"></div>
+                </div>
+            </section>
+
+            <!-- Tab: Dedicated WhatsApp Groups Hub -->
+            <section id="tab-groups" class="tab-pane">
+                <!-- Groups Stats Header Cards -->
+                <div class="stats-grid mb-4">
+                    <div class="stat-card">
+                        <div class="stat-icon icon-cyan">
+                            <i class="fa-solid fa-comments"></i>
+                        </div>
+                        <div class="stat-info">
+                            <span class="stat-label">إجمالي مجموعات الواتساب</span>
+                            <h3 class="stat-value" id="statGroupsTotal">0</h3>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon icon-blue">
+                            <i class="fa-solid fa-users"></i>
+                        </div>
+                        <div class="stat-info">
+                            <span class="stat-label">إجمالي الأعضاء في الجروبات</span>
+                            <h3 class="stat-value" id="statGroupsMembersTotal">0</h3>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon icon-emerald">
+                            <i class="fa-solid fa-bullhorn"></i>
+                        </div>
+                        <div class="stat-info">
+                            <span class="stat-label">متوسط حجم المجموعة</span>
+                            <h3 class="stat-value" id="statGroupsAvgMembers">0</h3>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <!-- Groups Ribbon -->
+                    <div class="contacts-sync-ribbon">
+                        <div class="sync-ribbon-text">
+                            <i class="fa-solid fa-comments text-cyan"></i>
+                            <div>
+                                <strong id="groupsAccountTitle">مجموعات الواتساب الخاصة بحساباتك</strong>
+                                <p>مساحة مخصصة للتحكم في كافة مجموعات الواتساب وإرسال منشورات وتنبيهات مباشرة لجميع الأعضاء.</p>
+                            </div>
+                        </div>
+                        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                            <button class="btn btn-primary" onclick="broadcastToAllGroups()" title="إطلاق حملة وإرسال منشور لكل مجموعات الواتساب">
+                                <i class="fa-solid fa-paper-plane"></i> إرسال حملة لكل المجموعات
+                            </button>
+                            <button class="btn btn-secondary" onclick="syncGroupsLive()" title="تحديث قائمة الجروبات من الواتساب">
+                                <i class="fa-solid fa-rotate"></i> تحديث ومزامنة المجموعات
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Groups Account Filter Tabs / Pills -->
+                    <div class="account-pills-bar" id="groupsAccountPillsBar"></div>
+
+                    <!-- Toolbar -->
+                    <div class="table-toolbar">
+                        <div class="toolbar-search">
+                            <div class="search-box">
+                                <i class="fa-solid fa-magnifying-glass"></i>
+                                <input type="text" id="groupsSearchInput" placeholder="ابحث في اسم المجموعة أو المعرف..." oninput="onGroupsSearchInput(this.value)">
+                            </div>
+                        </div>
+                        <div class="toolbar-actions">
+                            <button class="btn btn-success" id="btnGroupSelectedBroadcast" onclick="createCampaignForSelectedGroups()" style="display:none;">
+                                <i class="fa-solid fa-paper-plane"></i> إرسال حملة للمجموعات المحددة (<span id="selectedGroupsCount">0</span>)
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Groups Table -->
+                    <div class="table-responsive">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th width="40"><input type="checkbox" id="selectAllGroupsCheckbox" onchange="toggleSelectAllGroups(this)"></th>
+                                    <th>اسم المجموعة</th>
+                                    <th>الرقم التابع له</th>
+                                    <th>عدد الأعضاء</th>
+                                    <th>معرف المجموعة (JID)</th>
+                                    <th width="200">إجراءات سريعة</th>
+                                </tr>
+                            </thead>
+                            <tbody id="groupsTableBody">
+                                <tr>
+                                    <td colspan="6" class="text-center p-4">جاري تحميل مجموعات الواتساب...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Tab 4: Message Sequences & Reordering -->
+            <section id="tab-sequences" class="tab-pane">
+                <div class="sequences-layout">
+                    <div class="card sequences-list-col">
+                        <div class="card-header flex-between">
+                            <h3><i class="fa-solid fa-layer-group"></i> سلاسل الرسائل</h3>
+                            <button class="btn btn-sm btn-primary" onclick="showCreateSequenceModal()">
+                                <i class="fa-solid fa-plus"></i> سلسلة جديدة
+                            </button>
+                        </div>
+                        <div id="sequencesListContainer" class="sequences-menu"></div>
+                    </div>
+
+                    <div class="card sequence-detail-col">
+                        <div id="noSequenceSelected" class="empty-state-view">
+                            <i class="fa-solid fa-arrows-split-up-and-left"></i>
+                            <h3>اختر سلسلة رسائل من القائمة أو أنشئ واحدة جديدة</h3>
+                            <p>يمكنك داخل كل سلسلة إضافة رسائل متتالية وتغيير ترتيبها وزمن إرسالها بسهولة.</p>
+                        </div>
+
+                        <div id="sequenceActiveView" style="display: none;">
+                            <div class="card-header flex-between">
+                                <div>
+                                    <h2 id="currentSeqTitle">اسم السلسلة</h2>
+                                    <p id="currentSeqDesc" class="subtitle">وصف السلسلة</p>
+                                </div>
+                                <div class="header-btns">
+                                    <button class="btn btn-primary" onclick="showAddMessageModal()">
+                                        <i class="fa-solid fa-plus"></i> إضافة رسالة للسلسلة
+                                    </button>
+                                    <button class="btn btn-outline-danger" onclick="deleteCurrentSequence()">
+                                        <i class="fa-solid fa-trash"></i> حذف السلسلة
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="variables-hint">
+                                <div class="mb-1">
+                                    <i class="fa-solid fa-wand-magic-sparkles text-blue"></i>
+                                    <strong>المتغيرات المتاحة:</strong>
+                                    <code>{الاسم}</code>
+                                    <code>{الهاتف}</code>
+                                    <code>{التصنيف}</code>
+                                    <code>{الوقت}</code>
+                                </div>
+                                <div style="font-size:0.8rem; color:#94a3b8; margin-top:4px;">
+                                    <i class="fa-solid fa-shuffle text-orange"></i>
+                                    <strong>التنويع الذكي (Spintax):</strong>
+                                    اكتب مثلاً <code>{أهلاً|مرحباً|السلام عليكم}</code> وسيتم اختيار كلمة عشوائية لكل شخص تلقائياً.
+                                </div>
+                            </div>
+
+                            <div class="sequence-messages-container" id="sequenceMessagesContainer"></div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Tab 5: Campaigns, Scheduling & Rest Periods -->
+            <section id="tab-campaigns" class="tab-pane">
+                <div class="campaigns-layout">
+                    <div class="flex-between mb-4">
+                        <div>
+                            <h2>إدارة الحملات والجدولة الذكية</h2>
+                            <p class="subtitle">أطلق حملاتك بمواعيد محددة مع تحديد رقم الواتساب المرسل وفواصل زمنية وفترات استراحة</p>
+                        </div>
+                        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                            <button class="btn btn-outline-danger" onclick="deleteAllCampaignsPrompt()">
+                                <i class="fa-solid fa-trash-can"></i> حذف كافة الحملات السابقة
+                            </button>
+                            <button class="btn btn-primary" onclick="showCreateCampaignModal()">
+                                <i class="fa-solid fa-plus"></i> إنشاء وجدولة حملة جديدة
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="campaignsContainer" class="campaigns-grid"></div>
+                </div>
+            </section>
+
+            <!-- Tab 6: Logs & Reports -->
+            <section id="tab-logs" class="tab-pane">
+                <div class="card">
+                    <div class="card-header flex-between">
+                        <div>
+                            <h3><i class="fa-solid fa-clock-rotate-left"></i> سجل الإرسال الحي والتقارير</h3>
+                            <p class="subtitle">تتبع كل رسالة تم إرسالها ووقتها والرقم الذي أرسلها وحالتها</p>
+                        </div>
+                        <button class="btn btn-secondary" onclick="loadLogs()">
+                            <i class="fa-solid fa-rotate-right"></i> تحديث السجل
+                        </button>
+                    </div>
+
+                    <div class="table-responsive">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>الحساب المرسل</th>
+                                    <th>الحملة</th>
+                                    <th>المستلم</th>
+                                    <th>رقم الهاتف / المعرف</th>
+                                    <th>محتوى الرسالة</th>
+                                    <th>الحالة</th>
+                                    <th>وقت الإرسال</th>
+                                </tr>
+                            </thead>
+                            <tbody id="logsTableBody">
+                                <tr>
+                                    <td colspan="7" class="text-center p-4">جاري تحميل سجل الإرسال...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Tab 7: Quick Test Send with Intelligent Recipient Autocomplete -->
+            <section id="tab-quicksend" class="tab-pane">
+                <div class="card max-w-700 mx-auto">
+                    <div class="card-header">
+                        <h2><i class="fa-solid fa-bolt text-orange"></i> إرسال رسالة تجريبية مباشرة</h2>
+                        <p class="subtitle">اختبر الاتصال بإرسال رسالة فورية لأي عميل أو مجموعة بالربط التلقائي والـ Autocomplete</p>
+                    </div>
+
+                    <form id="quickSendForm" onsubmit="handleQuickSend(event)">
+                        <div class="form-group">
+                            <label>إرسال عبر الرقم:</label>
+                            <select id="quickAccountSelect" onchange="onQuickAccountChange()" required></select>
+                        </div>
+
+                        <!-- Recipient Autocomplete Combobox -->
+                        <div class="form-group autocomplete-combobox-wrapper">
+                            <label><i class="fa-solid fa-magnifying-glass text-emerald"></i> المستلم أو المجموعة (ربط تلقائي Autocomplete):</label>
+                            <div class="combobox-input-box">
+                                <input 
+                                    type="text" 
+                                    id="quickRecipientSearchInput" 
+                                    placeholder="ابحث بالاسم المسجل في الهاتف أو رقم الهاتف أو اسم المجموعة..." 
+                                    autocomplete="off"
+                                    oninput="handleRecipientSearch(this.value)"
+                                    onfocus="handleRecipientSearch(this.value)"
+                                >
+                                <input type="hidden" id="quickRecipientTarget" required>
+                                <button type="button" class="btn-clear-target" id="btnClearTarget" onclick="clearSelectedRecipient()" style="display:none;">&times;</button>
+                            </div>
+
+                            <!-- Selected Contact/Group Pill -->
+                            <div id="selectedRecipientPreview" class="selected-target-card" style="display:none;">
+                                <div class="target-card-info">
+                                    <span id="targetCardTypeBadge" class="target-badge">فرد</span>
+                                    <strong id="targetCardName">محمد أحمد</strong>
+                                    <span id="targetCardPhone" class="target-phone">01012345678</span>
+                                </div>
+                                <button type="button" class="target-card-remove" onclick="clearSelectedRecipient()">&times;</button>
+                            </div>
+
+                            <!-- Floating Autocomplete Suggestions Dropdown -->
+                            <div id="recipientSuggestionsDropdown" class="autocomplete-dropdown" style="display:none;">
+                                <!-- Filled by JS -->
+                            </div>
+                            <small class="form-hint">يمكنك الاختيار بالبحث من جهات اتصالك وجروباتك، أو كتابة أي رقم هاتف جديد مباشرة.</small>
+                        </div>
+
+                        <div class="form-group">
+                            <label>نص الرسالة (يدعم التنويع الذكي Spintax):</label>
+                            <textarea id="quickMessage" rows="4" placeholder="مثال: {أهلاً|مرحباً} يا صديقي! هذه رسالة اختبار..." required></textarea>
+                            <div class="quick-emoji-bar">
+                                <span class="emoji-bar-label"><i class="fa-regular fa-face-smile"></i> إيموجي سريع:</span>
+                                <div class="emoji-list">
+                                    <button type="button" class="btn-emoji" onclick="insertEmoji('quickMessage', '🐔')">🐔</button>
+                                    <button type="button" class="btn-emoji" onclick="insertEmoji('quickMessage', '🍗')">🍗</button>
+                                    <button type="button" class="btn-emoji" onclick="insertEmoji('quickMessage', '⭐')">⭐</button>
+                                    <button type="button" class="btn-emoji" onclick="insertEmoji('quickMessage', '🔥')">🔥</button>
+                                    <button type="button" class="btn-emoji" onclick="insertEmoji('quickMessage', '✨')">✨</button>
+                                    <button type="button" class="btn-emoji" onclick="insertEmoji('quickMessage', '📦')">📦</button>
+                                    <button type="button" class="btn-emoji" onclick="insertEmoji('quickMessage', '📞')">📞</button>
+                                    <button type="button" class="btn-emoji" onclick="insertEmoji('quickMessage', '📍')">📍</button>
+                                    <button type="button" class="btn-emoji" onclick="insertEmoji('quickMessage', '💰')">💰</button>
+                                    <button type="button" class="btn-emoji" onclick="insertEmoji('quickMessage', '📢')">📢</button>
+                                    <button type="button" class="btn-emoji" onclick="insertEmoji('quickMessage', '👍')">👍</button>
+                                    <button type="button" class="btn-emoji" onclick="insertEmoji('quickMessage', '💯')">💯</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Media / Banner Upload -->
+                        <div class="form-group media-upload-wrapper">
+                            <label><i class="fa-solid fa-image text-cyan"></i> إرفاق صورة أو بنر عرض (اختياري مع نص توضيحي Caption):</label>
+                            <div class="media-upload-box" onclick="document.getElementById('quickMediaInput').click()">
+                                <input type="file" id="quickMediaInput" accept="image/*,video/*" style="display:none;" onchange="handleMediaSelected(this, 'quickMediaPreview', 'quickMediaPath', 'quickMediaPlaceholder', 'quickMediaImg', 'quickMediaName')">
+                                <input type="hidden" id="quickMediaPath">
+                                <div class="media-upload-placeholder" id="quickMediaPlaceholder">
+                                    <i class="fa-solid fa-cloud-arrow-up" style="font-size:1.6rem; color:var(--cyan); margin-bottom:6px;"></i>
+                                    <div style="font-size:0.88rem; font-weight:600; color:var(--text-main);">انقر لاختيار صورة العرض أو البنر من جهازك</div>
+                                    <div style="font-size:0.75rem; color:var(--text-muted); margin-top:2px;">يدعم صور JPG, PNG, WEBP وبنرات العروض مع نص توضيحي (Caption)</div>
+                                </div>
+                                <div class="media-upload-preview" id="quickMediaPreview" style="display:none;">
+                                    <img src="" id="quickMediaImg" alt="صورة العرض">
+                                    <div class="media-preview-info">
+                                        <span class="media-filename" id="quickMediaName"></span>
+                                        <button type="button" class="btn-remove-media" onclick="event.stopPropagation(); removeUploadedMedia('quickMediaInput', 'quickMediaPreview', 'quickMediaPath', 'quickMediaPlaceholder')">
+                                            <i class="fa-solid fa-trash-can"></i> حذف الصورة
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary btn-block" id="quickSendBtn">
+                            <i class="fa-solid fa-paper-plane"></i> إرسال الآن
+                        </button>
+                    </form>
+                </div>
+            </section>
+
+            <!-- Tab: Work Instructions & Safe Operations Guide -->
+            <section id="tab-guide" class="tab-pane">
+                <!-- 1. Golden Rules Highlights Ribbon -->
+                <div class="stats-grid mb-4">
+                    <div class="stat-card">
+                        <div class="stat-icon icon-emerald">
+                            <i class="fa-solid fa-stopwatch"></i>
+                        </div>
+                        <div class="stat-info">
+                            <span class="stat-label">الفاصل الزمني الآمن</span>
+                            <h3 class="stat-value" style="font-size:1.3rem; color:#10b981;">15 - 25 ثانية</h3>
+                            <small class="text-muted">عشوائي لمحاكاة اليد البشرية</small>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon icon-blue">
+                            <i class="fa-solid fa-layer-group"></i>
+                        </div>
+                        <div class="stat-info">
+                            <span class="stat-label">حجم الدفعة والتبريد</span>
+                            <h3 class="stat-value" style="font-size:1.3rem; color:#60a5fa;">15 رسالة / 10 دق</h3>
+                            <small class="text-muted">تبريد كامل لإبقاء الخط بارداً</small>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon icon-purple">
+                            <i class="fa-solid fa-calendar-check"></i>
+                        </div>
+                        <div class="stat-info">
+                            <span class="stat-label">السقف اليومي الآمن للخط</span>
+                            <h3 class="stat-value" style="font-size:1.3rem; color:#a855f7;">70 - 90 رسالة</h3>
+                            <small class="text-muted">للأرقام غير المسجلة يومياً</small>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon icon-orange">
+                            <i class="fa-solid fa-clock"></i>
+                        </div>
+                        <div class="stat-info">
+                            <span class="stat-label">أفضل ساعات الإرسال</span>
+                            <h3 class="stat-value" style="font-size:1.15rem; color:#f59e0b;">10:30 ص - 1:30 ظ</h3>
+                            <small class="text-muted">وفترة العصر 5:00 - 8:30 م</small>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 2. Interactive Safety Calculator Card -->
+                <div class="card mb-4" style="background: linear-gradient(135deg, rgba(16,185,129,0.06), rgba(6,182,212,0.06)); border: 1px solid rgba(16,185,129,0.25);">
+                    <div class="card-header flex-between">
+                        <div>
+                            <h3 style="color:#10b981;"><i class="fa-solid fa-calculator text-emerald"></i> حاسبة خطة الأمان المخصصة (احسب أرقام حملتك القادمة)</h3>
+                            <p class="subtitle">حدد طبيعة جمهورك والخط لمعرفة المعايير الدقيقة التي تمنع إيقاف الحساب نهائياً</p>
+                        </div>
+                        <span class="badge" style="background:rgba(16,185,129,0.2); color:#10b981; padding:6px 12px; border-radius:8px; font-weight:700;">
+                            <i class="fa-solid fa-shield-check"></i> حاسبة فورية
+                        </span>
+                    </div>
+
+                    <div class="grid-3-col mb-3">
+                        <div class="form-group mb-0">
+                            <label style="font-size:0.85rem;"><i class="fa-solid fa-sim-card text-emerald"></i> حالة خط الهاتف المستخدم:</label>
+                            <select id="guideCalcAccountAge" onchange="runSafetyCalculator()">
+                                <option value="established">خط قديم ومستقر (شغال من أشهر)</option>
+                                <option value="new">خط جديد (أول 3 أسابيع أو راجع من تقييد)</option>
+                            </select>
+                        </div>
+                        <div class="form-group mb-0">
+                            <label style="font-size:0.85rem;"><i class="fa-solid fa-users text-cyan"></i> هل الزبائن مسجلين رقمك في هواتفهم؟</label>
+                            <select id="guideCalcAudienceType" onchange="runSafetyCalculator()">
+                                <option value="unsaved">معظمهم غير مسجلين رقمي (أرقام عامة / عملاء جدد)</option>
+                                <option value="saved">مسجلين رقمي بالاسم في هواتفهم (زبائن دائمين)</option>
+                            </select>
+                        </div>
+                        <div class="form-group mb-0">
+                            <label style="font-size:0.85rem;"><i class="fa-solid fa-file-lines text-blue"></i> نوع المحتوى المطلوب إرساله:</label>
+                            <select id="guideCalcContentType" onchange="runSafetyCalculator()">
+                                <option value="text">نص أسعار وعروض يومية</option>
+                                <option value="image">صورة بنر العرض + نص توضيحي Caption</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Calculator Output Card -->
+                    <div id="guideCalcResultBox" class="p-3" style="background:rgba(0,0,0,0.35); border-radius:10px; border:1px solid rgba(255,255,255,0.08);">
+                        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+                            <strong style="color:var(--cyan); font-size:1rem;"><i class="fa-solid fa-list-check"></i> خطة الإرسال الموصى بها لحالتك:</strong>
+                            <button class="btn btn-sm btn-primary" onclick="applyCalculatedPlanToCampaign()">
+                                <i class="fa-solid fa-rocket"></i> تطبيق هذه الخطة وإنشاء الحملة فوراً
+                            </button>
+                        </div>
+                        <div class="grid-4-col" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap:10px;">
+                            <div style="background:rgba(255,255,255,0.03); padding:10px; border-radius:8px; border-right:3px solid #10b981;">
+                                <span style="font-size:0.75rem; color:var(--text-muted);">السقف اليومي الأقصى:</span>
+                                <h4 id="calcResDailyCap" style="color:#10b981; font-size:1.15rem; margin-top:2px;">70 رسالة</h4>
+                            </div>
+                            <div style="background:rgba(255,255,255,0.03); padding:10px; border-radius:8px; border-right:3px solid #06b6d4;">
+                                <span style="font-size:0.75rem; color:var(--text-muted);">الفاصل بين الرسائل:</span>
+                                <h4 id="calcResDelay" style="color:#06b6d4; font-size:1.15rem; margin-top:2px;">15 - 25 ثانية</h4>
+                            </div>
+                            <div style="background:rgba(255,255,255,0.03); padding:10px; border-radius:8px; border-right:3px solid #f59e0b;">
+                                <span style="font-size:0.75rem; color:var(--text-muted);">حجم الدفعة:</span>
+                                <h4 id="calcResBatch" style="color:#f59e0b; font-size:1.15rem; margin-top:2px;">15 رسالة</h4>
+                            </div>
+                            <div style="background:rgba(255,255,255,0.03); padding:10px; border-radius:8px; border-right:3px solid #a855f7;">
+                                <span style="font-size:0.75rem; color:var(--text-muted);">فترة الراحة والتبريد:</span>
+                                <h4 id="calcResRest" style="color:#a855f7; font-size:1.15rem; margin-top:2px;">10 دقائق</h4>
+                            </div>
+                        </div>
+                        <div class="mt-2" id="calcResAdvice" style="font-size:0.8rem; color:#cbd5e1; line-height:1.5;">
+                            💡 نصيحة السلامة: قسّم الـ 70 رسالة على جولتين (35 الساعة 11:00 صباحاً و 35 الساعة 6:00 مساءً) لحماية الرقم بنسبة 100%.
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 3. Safe Sending Quotas Table -->
+                <div class="card mb-4">
+                    <div class="card-header">
+                        <h3><i class="fa-solid fa-table-list text-cyan"></i> جدول سقف الإرسال الرسمي الموصى به (Safe Quota Limits)</h3>
+                        <p class="subtitle">المعايير القياسية الآمنة المعتمدة لتفادي كشف خوارزميات واتساب</p>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>حالة الخط ونوع الجمهور</th>
+                                    <th>الحد اليومي الآمن (رسالة/يوم)</th>
+                                    <th>الفاصل الزمني</th>
+                                    <th>حجم الدفعة</th>
+                                    <th>فترة التبريد</th>
+                                    <th>مستوى الأمان</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td>
+                                        <strong>خط قديم + أرقام غير مسجلة</strong><br>
+                                        <small class="text-muted">(الحالة التي حدثت معك اليوم)</small>
+                                    </td>
+                                    <td><strong class="text-emerald">70 - 90 رسالة</strong></td>
+                                    <td>15 - 25 ثانية</td>
+                                    <td>15 رسالة</td>
+                                    <td>10 دقائق</td>
+                                    <td><span class="status-pill" style="background:rgba(16,185,129,0.15); color:#10b981; font-weight:700;">🟢 أمان ممتاز 100%</span></td>
+                                </tr>
+                                <tr>
+                                    <td>
+                                        <strong>خط قديم + عملاء مسجلين بالاسم في هاتفك</strong><br>
+                                        <small class="text-muted">(الزبائن المعتادين والموثوقين)</small>
+                                    </td>
+                                    <td><strong class="text-cyan">150 - 250 رسالة</strong></td>
+                                    <td>10 - 18 ثانية</td>
+                                    <td>20 رسالة</td>
+                                    <td>5 دقائق</td>
+                                    <td><span class="status-pill" style="background:rgba(6,182,212,0.15); color:#06b6d4; font-weight:700;">🟢 أمان فائق</span></td>
+                                </tr>
+                                <tr>
+                                    <td>
+                                        <strong>خط جديد تماماً أو راجع من تقييد</strong><br>
+                                        <small class="text-muted">(مرحلة الإحماء والتسخين Warm-up)</small>
+                                    </td>
+                                    <td><strong class="text-orange">25 - 40 رسالة</strong></td>
+                                    <td>20 - 35 ثانية</td>
+                                    <td>10 رسائل</td>
+                                    <td>15 دقيقة</td>
+                                    <td><span class="status-pill" style="background:rgba(245,158,11,0.15); color:#fbbf24; font-weight:700;">🟡 يحتاج حذر وتدرج</span></td>
+                                </tr>
+                                <tr>
+                                    <td>
+                                        <strong>مجموعات الواتساب (الجروبات)</strong><br>
+                                        <small class="text-muted">(منشورات عامة في مجموعاتك)</small>
+                                    </td>
+                                    <td><strong class="text-emerald">غير محدود تقريباً</strong></td>
+                                    <td>12 - 20 ثانية</td>
+                                    <td>20 مجموعة</td>
+                                    <td>5 دقائق</td>
+                                    <td><span class="status-pill" style="background:rgba(16,185,129,0.15); color:#10b981; font-weight:700;">🟢 لا خطر حظر في الجروبات</span></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- 4. Peak Hours Map for Egyptian Market -->
+                <div class="grid-2-col mb-4">
+                    <div class="card">
+                        <div class="card-header">
+                            <h3 style="color:#10b981;"><i class="fa-solid fa-sun text-emerald"></i> الساعات الذهبية الموصى بها للإرسال في مصر</h3>
+                        </div>
+                        <div class="p-3">
+                            <div class="mb-3 p-2" style="background:rgba(16,185,129,0.08); border-radius:8px; border-right:4px solid #10b981;">
+                                <strong style="color:#10b981; font-size:0.95rem;">🌅 الفترة الصباحية الأولى (10:30 صباحاً حتى 1:30 ظهراً):</strong>
+                                <p style="font-size:0.83rem; color:#cbd5e1; margin-top:3px;">
+                                    أفضل توقيت لإعلان جدول أسعار الدواجن وعروض اليوم؛ حيث يكون أصحاب المحلات والمطاعم والزبائن في انتظار الأسعار لتجهيز طلباتهم ووجبات الغداء.
+                                </p>
+                            </div>
+                            <div class="p-2" style="background:rgba(6,182,212,0.08); border-radius:8px; border-right:4px solid #06b6d4;">
+                                <strong style="color:#06b6d4; font-size:0.95rem;">🌆 فترة العصر والمساء (5:00 عصراً حتى 8:30 مساءً):</strong>
+                                <p style="font-size:0.83rem; color:#cbd5e1; margin-top:3px;">
+                                    توقيت مثالي للعروض الترويجية وتأكيد حجوزات الغد؛ حيث يعود الناس من أعمالهم ويكون التفاعل على الواتساب في أعلى مستوياته.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card" style="border-color:rgba(239,68,68,0.3);">
+                        <div class="card-header">
+                            <h3 style="color:#ef4444;"><i class="fa-solid fa-ban text-orange"></i> الأوقات الممنوعة تماماً (تسبب الحظر الفوري)</h3>
+                        </div>
+                        <div class="p-3">
+                            <div class="mb-2 p-2" style="background:rgba(239,68,68,0.08); border-radius:8px; border-right:4px solid #ef4444;">
+                                <strong style="color:#f87171; font-size:0.9rem;">🚫 قبل الساعة 9:30 صباحاً:</strong>
+                                <p style="font-size:0.8rem; color:#cbd5e1; margin-top:2px;">الناس في بداية يومها، وإرسال عروض مبكرة يزعج العملاء فيضغطون زر "إبلاغ" فوراً.</p>
+                            </div>
+                            <div class="mb-2 p-2" style="background:rgba(239,68,68,0.08); border-radius:8px; border-right:4px solid #ef4444;">
+                                <strong style="color:#f87171; font-size:0.9rem;">🚫 بعد الساعة 9:30 مساءً:</strong>
+                                <p style="font-size:0.8rem; color:#cbd5e1; margin-top:2px;">وقت راحة ونوم العائلات، الرسائل الترويجية ليلاً ترفع نسبة حظر الرقم إلى 90%.</p>
+                            </div>
+                            <div class="p-2" style="background:rgba(239,68,68,0.08); border-radius:8px; border-right:4px solid #ef4444;">
+                                <strong style="color:#f87171; font-size:0.9rem;">🚫 وقت صلاة الجمعة (من 11:30 ظهراً إلى 1:30 ظهراً):</strong>
+                                <p style="font-size:0.8rem; color:#cbd5e1; margin-top:2px;">وقت أداء الشعائر وتجمع العائلات، تجنب الإرسال فيه تماماً.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 5. Two-Way Chat Strategy & Copy-Paste Message Templates -->
+                <div class="card mb-4">
+                    <div class="card-header flex-between">
+                        <div>
+                            <h3><i class="fa-solid fa-comments text-emerald"></i> صيغ ونماذج الرسائل الجاهزة لمكافحة الحظر (Two-Way Chat Strategy)</h3>
+                            <p class="subtitle">انسخ أي صيغة بضغطة زر؛ صُممت بذكاء لتجبر العميل على الرد، مما يسقط شريط الحظر والإبلاغ عن رقمك نهائياً</p>
+                        </div>
+                        <span class="badge" style="background:rgba(16,185,129,0.2); color:#10b981; padding:4px 10px; border-radius:6px; font-weight:700;">جاهز للنسخ</span>
+                    </div>
+
+                    <div class="grid-3-col">
+                        <!-- Template 1: Daily Poultry Prices -->
+                        <div class="p-3" style="background:#0c121e; border:1px solid rgba(255,255,255,0.08); border-radius:10px; display:flex; flex-direction:column; justify-content:space-between;">
+                            <div>
+                                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                                    <strong style="color:#10b981; font-size:0.9rem;"><i class="fa-solid fa-tag"></i> 1. صيغة الأسعار اليومية</strong>
+                                    <button class="btn btn-sm btn-secondary" onclick="copyTemplateText(1)" id="btnCopyTpl1"><i class="fa-solid fa-copy"></i> نسخ</button>
+                                </div>
+                                <pre id="tplText1" style="white-space:pre-wrap; word-break:break-word; font-family:inherit; font-size:0.8rem; color:#e2e8f0; line-height:1.45; background:rgba(255,255,255,0.02); padding:10px; border-radius:6px; margin:0;">صباح الخير يا غالي 🌸
+قائمة أسعار اليوم المحدثة من دواجن أبو الدهب:
+- فراخ بيضا طازة: [اكتب السعر] ج
+- بانيه سوبر فريش: [اكتب السعر] ج
+- وراك طازة يومياً: [اكتب السعر] ج
+التوصيل متاح فوري لجميع الأماكن.
+
+📌 لتصلك الأسعار والعروض اليومية أول بأول، احفظ رقمنا عندك ورد بكلمة (تم) 👍</pre>
+                            </div>
+                        </div>
+
+                        <!-- Template 2: Weekly Offers & Discounts -->
+                        <div class="p-3" style="background:#0c121e; border:1px solid rgba(255,255,255,0.08); border-radius:10px; display:flex; flex-direction:column; justify-content:space-between;">
+                            <div>
+                                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                                    <strong style="color:#06b6d4; font-size:0.9rem;"><i class="fa-solid fa-fire"></i> 2. صيغة عروض وتخفيضات</strong>
+                                    <button class="btn btn-sm btn-secondary" onclick="copyTemplateText(2)" id="btnCopyTpl2"><i class="fa-solid fa-copy"></i> نسخ</button>
+                                </div>
+                                <pre id="tplText2" style="white-space:pre-wrap; word-break:break-word; font-family:inherit; font-size:0.8rem; color:#e2e8f0; line-height:1.45; background:rgba(255,255,255,0.02); padding:10px; border-radius:6px; margin:0;">أهلاً وسهلاً بحضرتك ✨
+أقوى عروض وتخفيضات نهاية الأسبوع:
+🔥 عرض الـ 5 كيلو بانيه: [السعر]
+🔥 عرض الفراخ الشاورما والوراك: [السعر]
+الكميات محدودة وأولوية الحجز بأسبقية الطلب.
+
+📌 لحجز طلبك وتثبيت الخصم، احفظ الرقم ورد علينا بكلمة (حجز) أو اتصل بنا مباشرة 📞</pre>
+                            </div>
+                        </div>
+
+                        <!-- Template 3: Customer Re-Engagement -->
+                        <div class="p-3" style="background:#0c121e; border:1px solid rgba(255,255,255,0.08); border-radius:10px; display:flex; flex-direction:column; justify-content:space-between;">
+                            <div>
+                                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                                    <strong style="color:#a855f7; font-size:0.9rem;"><i class="fa-solid fa-heart"></i> 3. صيغة متابعة وتنشيط</strong>
+                                    <button class="btn btn-sm btn-secondary" onclick="copyTemplateText(3)" id="btnCopyTpl3"><i class="fa-solid fa-copy"></i> نسخ</button>
+                                </div>
+                                <pre id="tplText3" style="white-space:pre-wrap; word-break:break-word; font-family:inherit; font-size:0.8rem; color:#e2e8f0; line-height:1.45; background:rgba(255,255,255,0.02); padding:10px; border-radius:6px; margin:0;">تحياتنا الطيبة لحضرتك يا فندم 🌿
+بنتشرف دائماً بخدمتك وطلبك على رأسنا.
+الذبح اليومي شغال حالياً فريش بأعلى جودة وضمان.
+
+📌 لو محتاج يوصلك كشف الأسعار اليومي بصفة مستمرة، يرجى حفظ رقمنا والرد برقم (1) لتفعيل الخدمة 📲</pre>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 6. Emergency Recovery SOP: How to Restore a Restricted Number -->
+                <div class="card mb-4" style="border: 1px solid rgba(245,158,11,0.3); background: rgba(245,158,11,0.04);">
+                    <div class="card-header flex-between">
+                        <div>
+                            <h3 style="color:#fbbf24;"><i class="fa-solid fa-life-ring text-orange"></i> دليل الطوارئ: خطوات استرجاع الرقم وفك التقييد خطوة بخطوة</h3>
+                            <p class="subtitle">إذا حدث تقييد مؤقت لأي رقم من أرقامك، اتبع هذه الخطوات لاستعادته في غضون 6 إلى 12 ساعة</p>
+                        </div>
+                        <span class="badge" style="background:rgba(245,158,11,0.2); color:#fbbf24; padding:4px 10px; border-radius:6px; font-weight:700;">دليل الطوارئ</span>
+                    </div>
+
+                    <div class="p-3">
+                        <div class="grid-3-col mb-3">
+                            <div style="background:#0c121e; padding:12px; border-radius:8px; border:1px solid rgba(255,255,255,0.06);">
+                                <strong style="color:var(--cyan); font-size:0.9rem;"><i class="fa-solid fa-1"></i> الخطوة الأولى: طلب مراجعة</strong>
+                                <p style="font-size:0.8rem; color:#cbd5e1; margin-top:4px;">
+                                    افتح تطبيق واتساب على الهاتف المقيد ⬅️ ستظهر رسالة التقييد ⬅️ اضغط على زر <strong>"طلب مراجعة" (Request a review)</strong>.
+                                </p>
+                            </div>
+                            <div style="background:#0c121e; padding:12px; border-radius:8px; border:1px solid rgba(255,255,255,0.06);">
+                                <strong style="color:var(--cyan); font-size:0.9rem;"><i class="fa-solid fa-2"></i> الخطوة الثانية: كتابة السبب</strong>
+                                <p style="font-size:0.8rem; color:#cbd5e1; margin-top:4px;">
+                                    اكتب رسالة مهذبة توضح أنك متجر تجاري في مصر وتتواصل مع زبائنك لخدمتهم، وتم التقييد بالخطأ (انسخ الصيغة بالأسفل).
+                                </p>
+                            </div>
+                            <div style="background:#0c121e; padding:12px; border-radius:8px; border:1px solid rgba(255,255,255,0.06);">
+                                <strong style="color:var(--cyan); font-size:0.9rem;"><i class="fa-solid fa-3"></i> الخطوة الثالثة: مدة الرد</strong>
+                                <p style="font-size:0.8rem; color:#cbd5e1; margin-top:4px;">
+                                    في 95% من الحالات الأولى، يقوم واتساب برفع التقييد وإعادة الحساب للعمل في خلال <strong>6 إلى 12 ساعة</strong> فقط.
+                                </p>
+                            </div>
+                        </div>
+
+                        <!-- Ready Dispute Message to Copy -->
+                        <div class="p-3" style="background:#0c121e; border-radius:8px; border:1px dashed rgba(245,158,11,0.4);">
+                            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                                <strong style="color:#fbbf24; font-size:0.85rem;"><i class="fa-solid fa-envelope-open-text"></i> نص رسالة الدعم الفني الجاهز للنسخ والإرسال:</strong>
+                                <button class="btn btn-sm btn-secondary" onclick="copySupportAppealText()" id="btnCopySupportAppeal">
+                                    <i class="fa-solid fa-copy"></i> نسخ نص الرسالة
+                                </button>
+                            </div>
+                            <pre id="supportAppealText" style="white-space:pre-wrap; word-break:break-word; font-family:inherit; font-size:0.82rem; color:#e2e8f0; line-height:1.5; margin:0; background:transparent;">مرحباً فريق دعم واتساب،
+أنا تاجر وصاحب متجر تجاري في مصر، وأستخدم هذا الرقم للتواصل الرسمي مع زبائن متجري وتقديم خدمات البيع والتوريد لهم. تم تقييد حسابي بالخطأ أثناء الرد على استفسارات الأسعار والطلبات. لم أقم بأي سلوك عشوائي، وأرجو منكم مراجعة الحساب وإلغاء التقييد في أقرب وقت لحاجة عملي إليه. شكراً جزيلاً لتعاونكم.
+
+Hello WhatsApp Support Team,
+I am a business merchant in Egypt using this phone number for daily commercial communication with my store customers. My account was mistakenly restricted while sharing order and price details. I comply with your terms of service. Kindly review my account and restore access as soon as possible. Thank you.</pre>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- MODALS -->
+
+    <!-- Modal: Auto Reply Rule -->
+    <div id="autoReplyModal" class="modal">
+        <div class="modal-content max-w-600">
+            <div class="modal-header">
+                <h3 id="autoReplyModalTitle"><i class="fa-solid fa-robot text-emerald"></i> إضافة قاعدة رد آلي للفرع</h3>
+                <button class="modal-close" onclick="closeModal('autoReplyModal')">&times;</button>
+            </div>
+            <form id="autoReplyForm" onsubmit="handleSaveAutoReply(event)">
+                <input type="hidden" id="autoReplyId" value="">
+                
+                <div class="form-group">
+                    <label>الفرع / الرقم التابع له:</label>
+                    <select id="autoReplyAccountId" class="form-control" required>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label>عنوان القاعدة (للتعريف):</label>
+                    <input type="text" id="autoReplyTitle" class="form-control" placeholder="مثال: الرد على أسعار الفراخ البيضاء، العنوان ومواعيد العمل" required>
+                </div>
+
+                <div class="form-group">
+                    <label>الكلمات المفتاحية (مفصولة بفواصل):</label>
+                    <input type="text" id="autoReplyKeywords" class="form-control" placeholder="مثال: سعر, اسعار, بكام, كيلو, فراخ, عرض" required>
+                    <small class="text-muted">أي رسالة يرسلها الزبون تحتوي على أي كلمة من هذه الكلمات ستقوم بتفعيل الرد فوراً.</small>
+                </div>
+
+                <div class="form-group">
+                    <label>نوع التطابق:</label>
+                    <select id="autoReplyMatchType" class="form-control">
+                        <option value="contains" selected>يحتوي على الكلمة (Contains) - ينصح به للدردشة العامة</option>
+                        <option value="exact">تطابق تام للرسالة (Exact Match)</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label>نص الرد التلقائي:</label>
+                    <textarea id="autoReplyText" class="form-control" rows="4" placeholder="اكتب نص الرد هنا... يمكنك استخدام {name} لوضع اسم العميل تلقائياً" required></textarea>
+                </div>
+
+                <div class="form-group">
+                    <label>إرفاق صورة أو منيو (اختياري):</label>
+                    <div class="custom-file-upload">
+                        <input type="file" id="autoReplyMediaInput" accept="image/*" onchange="handleAutoReplyMediaUpload(this)">
+                        <input type="hidden" id="autoReplyMediaPath" value="">
+                        <div id="autoReplyMediaStatus" class="text-muted text-sm mt-1">لا يوجد ملف مرفق</div>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="checkbox-label" style="display:flex; align-items:center; gap:8px; cursor:pointer;">
+                        <input type="checkbox" id="autoReplyIsActive" checked>
+                        <span>تفعيل هذه القاعدة للفرع فوراً</span>
+                    </label>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" onclick="closeModal('autoReplyModal')">إلغاء</button>
+                    <button type="submit" class="btn btn-primary" id="saveAutoReplyBtn">
+                        <i class="fa-solid fa-check"></i> حفظ قاعدة الرد
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal: Add New WhatsApp Account -->
+    <div id="addAccountModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3><i class="fa-solid fa-mobile-retro text-emerald"></i> ربط رقم واتساب جديد</h3>
+                <button class="modal-close" onclick="closeModal('addAccountModal')">&times;</button>
+            </div>
+            <form id="addAccountForm" onsubmit="handleCreateAccount(event)">
+                <div class="form-group">
+                    <label>اسم أو تصنيف الرقم (مثال: مبيعات القاهرة، خدمة العملاء 2):</label>
+                    <input type="text" id="newAccountName" placeholder="اكتب اسماً لتمييز هذا الرقم..." required>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" onclick="closeModal('addAccountModal')">إلغاء</button>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fa-solid fa-qrcode"></i> إنشاء ومسح رمز الـ QR
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal: View Account QR Code -->
+    <div id="accountQRModal" class="modal">
+        <div class="modal-content max-w-600 text-center">
+            <div class="modal-header">
+                <h3 id="accountQRModalTitle">مسح رمز الـ QR للرقم</h3>
+                <button class="modal-close" onclick="closeModal('accountQRModal')">&times;</button>
+            </div>
+            <div class="p-3">
+                <p class="subtitle mb-3">افتح واتساب من هذا الهاتف ⬅️ الأجهزة المرتبطة ⬅️ ربط جهاز، وامسح الرمز أدناه:</p>
+                <div class="qr-wrapper mx-auto">
+                    <img id="modalQRImage" src="" alt="WhatsApp QR Code" style="display:none;">
+                    <div id="modalQRLoading" class="qr-loading">
+                        <i class="fa-solid fa-spinner fa-spin"></i>
+                        <p>جاري توليد رمز الـ QR...</p>
+                    </div>
+                </div>
+                <div class="mt-4">
+                    <button class="btn btn-secondary" onclick="reloadModalQR()">
+                        <i class="fa-solid fa-rotate-right"></i> تحديث الرمز
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Add/Edit Contact -->
+    <div id="contactModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="contactModalTitle">إضافة جهة اتصال</h3>
+                <button class="modal-close" onclick="closeModal('contactModal')">&times;</button>
+            </div>
+            <form id="contactForm" onsubmit="handleSaveContact(event)">
+                <input type="hidden" id="contactEditId">
+                <div class="form-group">
+                    <label>الرقم التابع له في النظام:</label>
+                    <select id="contactFormAccount"></select>
+                </div>
+                <div class="form-group">
+                    <label>الاسم كما تريده:</label>
+                    <input type="text" id="contactFormName" placeholder="مثال: محمد أحمد" required>
+                </div>
+                <div class="form-group">
+                    <label>رقم الهاتف:</label>
+                    <input type="text" id="contactFormPhone" placeholder="مثال: 01012345678 أو 201012345678" required>
+                </div>
+                <div class="form-group">
+                    <label>التصنيف:</label>
+                    <select id="contactFormTag" required></select>
+                </div>
+                <div class="form-group">
+                    <label>ملاحظات إضافية:</label>
+                    <textarea id="contactFormNotes" rows="2" placeholder="أي تفاصيل خاصة بالعميل..."></textarea>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" onclick="closeModal('contactModal')">إلغاء</button>
+                    <button type="submit" class="btn btn-primary">حفظ البيانات</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal: Manage Tags -->
+    <div id="tagsModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>إدارة تصنيفات العملاء</h3>
+                <button class="modal-close" onclick="closeModal('tagsModal')">&times;</button>
+            </div>
+            <div class="tags-manager-body">
+                <form id="addTagForm" onsubmit="handleAddTag(event)" class="add-tag-bar">
+                    <input type="text" id="newTagName" placeholder="اسم التصنيف الجديد (مثال: عميل VIP)" required>
+                    <input type="color" id="newTagColor" value="#3b82f6" title="اختر لون التصنيف">
+                    <button type="submit" class="btn btn-primary"><i class="fa-solid fa-plus"></i> إضافة</button>
+                </form>
+                <div class="tags-list" id="tagsManagerList"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Import Excel / CSV -->
+    <div id="importModal" class="modal">
+        <div class="modal-content max-w-600">
+            <div class="modal-header">
+                <h3><i class="fa-solid fa-file-excel text-emerald"></i> استيراد جهات اتصال من Excel / CSV</h3>
+                <button class="modal-close" onclick="closeModal('importModal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group mb-3">
+                    <label>استيراد وحفظ في الرقم:</label>
+                    <select id="importAccountSelect"></select>
+                </div>
+
+                <div class="file-upload-box">
+                    <i class="fa-solid fa-cloud-arrow-up"></i>
+                    <p>انقر لاختيار الملف أو اسحبه هنا (.xlsx, .xls, .csv)</p>
+                    <input type="file" id="excelFileInput" accept=".xlsx, .xls, .csv" onchange="handleExcelUpload(event)">
+                </div>
+
+                <div class="form-group mt-3">
+                    <label>التصنيف الافتراضي للأرقام المستوردة:</label>
+                    <select id="importDefaultTag"></select>
+                </div>
+
+                <div id="importPreviewArea" style="display:none;" class="mt-3">
+                    <h4>معاينة أولية (<span id="importCountPreview">0</span> جهة اتصال):</h4>
+                    <div class="import-preview-box" id="importPreviewTable"></div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('importModal')">إلغاء</button>
+                <button type="button" class="btn btn-success" id="btnConfirmImport" onclick="executeImport()" disabled>
+                    <i class="fa-solid fa-check"></i> تأكيد وحفظ في النظام
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Create Sequence -->
+    <div id="sequenceModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>إنشاء سلسلة رسائل جديدة</h3>
+                <button class="modal-close" onclick="closeModal('sequenceModal')">&times;</button>
+            </div>
+            <form id="sequenceForm" onsubmit="handleCreateSequence(event)">
+                <div class="form-group">
+                    <label>اسم السلسلة:</label>
+                    <input type="text" id="seqFormName" placeholder="مثال: سلسلة الترحيب والمتابعة" required>
+                </div>
+                <div class="form-group">
+                    <label>وصف السلسلة (اختياري):</label>
+                    <textarea id="seqFormDesc" rows="2" placeholder="عن ماذا تدور هذه السلسلة..."></textarea>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" onclick="closeModal('sequenceModal')">إلغاء</button>
+                    <button type="submit" class="btn btn-primary">إنشاء السلسلة</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal: Add/Edit Message in Sequence -->
+    <div id="seqMessageModal" class="modal">
+        <div class="modal-content max-w-600">
+            <div class="modal-header">
+                <h3 id="seqMessageModalTitle">إضافة رسالة إلى السلسلة</h3>
+                <button class="modal-close" onclick="closeModal('seqMessageModal')">&times;</button>
+            </div>
+            <form id="seqMessageForm" onsubmit="handleSaveSeqMessage(event)">
+                <input type="hidden" id="editSeqMessageId">
+                <div class="form-group">
+                    <label>محتوى الرسالة (يدعم التنويع الذكي Spintax لمنع الحظر):</label>
+                    <textarea id="seqMsgContent" rows="5" placeholder="مثال: {مرحباً|أهلاً بك|تحياتنا} يا {الاسم}... " required></textarea>
+                </div>
+                <div class="variables-bar">
+                    <span class="text-muted">إدراج متغير:</span>
+                    <button type="button" class="tag-btn" onclick="insertVariable('{الاسم}')">{الاسم}</button>
+                    <button type="button" class="tag-btn" onclick="insertVariable('{الهاتف}')">{الهاتف}</button>
+                    <button type="button" class="tag-btn" onclick="insertVariable('{التصنيف}')">{التصنيف}</button>
+                    <button type="button" class="tag-btn" onclick="insertVariable('{الوقت}')">{الوقت}</button>
+                    <button type="button" class="tag-btn tag-btn-spintax" onclick="insertVariable('{مرحباً|أهلاً بك|السلام عليكم}')">إدراج نموذج تنويع Spintax</button>
+                </div>
+                <div class="form-group mt-3">
+                    <label>فترة التأخير (بالدقائق) بعد الرسالة السابقة:</label>
+                    <input type="number" id="seqMsgDelay" min="0" value="0" placeholder="0 = فوراً">
+                    <small class="form-hint">مثال: 0 = فوراً، 60 = بعد ساعة، 1440 = بعد 24 ساعة (يوم كامل).</small>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" onclick="closeModal('seqMessageModal')">إلغاء</button>
+                    <button type="submit" class="btn btn-primary">حفظ الرسالة</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal: Create & Schedule Campaign -->
+    <div id="campaignModal" class="modal">
+        <div class="modal-content max-w-700">
+            <div class="modal-header">
+                <h3><i class="fa-solid fa-paper-plane text-emerald"></i> إنشاء وجدولة حملة جديدة</h3>
+                <button class="modal-close" onclick="closeModal('campaignModal')">&times;</button>
+            </div>
+            <form id="campaignForm" onsubmit="handleCreateCampaign(event)">
+                <div class="form-group">
+                    <label>عنوان الحملة:</label>
+                    <input type="text" id="campTitle" placeholder="مثال: رسائل متابعة وتنبيه للعملاء" required>
+                </div>
+
+                <div class="grid-2-col">
+                    <div class="form-group">
+                        <label>إرسال الحملة من الرقم:</label>
+                        <select id="campAccountSelect" required onchange="handleCampAccountSelectChange()"></select>
+                        <div id="campAccountDailyQuotaBadge" style="margin-top:6px; font-size:0.8rem; display:flex; align-items:center; gap:6px;">
+                            <span class="text-muted"><i class="fa-solid fa-shield-halved"></i> جاري فحص حصة الأمان اليومية...</span>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label>الجمهور المستهدف (المستلمين):</label>
+                        <select id="campTargetType" onchange="toggleCampaignTargetUI(); applySafetyProfileByAudience(); updateCampTargetPreview();">
+                            <option value="saved_only">🟢 المسجلين في هاتفي بالاسم فقط (الأكثر أماناً بنسبة 100% لتفادي الحظر)</option>
+                            <option value="all">🎯 كل جهات الاتصال المسجلة وغير المسجلة</option>
+                            <option value="groups">👥 إرسال لكل مجموعات هذا الرقم (الجروبات)</option>
+                            <option value="tag">🏷️ حسب تصنيف معين للعملاء</option>
+                        </select>
+                        <div id="campSafetyProfileBanner" style="margin-top:6px; font-size:0.8rem; padding:6px 10px; border-radius:6px; background:rgba(16,185,129,0.12); color:#10b981; display:flex; align-items:center; gap:6px;">
+                            <i class="fa-solid fa-shield-check"></i> <span>مستوى الأمان: عالي (جمهور مسجل بالاسم)</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-group" id="campTagSelectWrapper" style="display: none;">
+                    <label>اختر التصنيف المستهدف:</label>
+                    <select id="campTargetTag" onchange="updateCampTargetPreview()"></select>
+                </div>
+
+                <!-- Anti-Duplication & Exclude Messaged Setting -->
+                <div class="settings-subcard" style="background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 10px; padding: 12px 14px; margin-bottom: 14px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                        <label style="display:flex; align-items:center; gap:10px; cursor:pointer; font-weight:700; color:var(--text-primary); font-size:0.92rem; margin:0;">
+                            <input type="checkbox" id="campExcludeMessaged" style="width:18px; height:18px; accent-color:#10b981; cursor:pointer;" onchange="updateCampTargetPreview()">
+                            <span><i class="fa-solid fa-user-shield text-emerald"></i> استبعاد من تم مراسلتهم مسبقاً (إرسال للعملاء الجدد فقط لمنع التكرار)</span>
+                        </label>
+                        <span class="badge" id="campExcludeBadge" style="background:rgba(16,185,129,0.2); color:#10b981; font-size:0.75rem; padding:3px 8px; border-radius:6px; font-weight:700;">منع التكرار</span>
+                    </div>
+                    <small class="form-hint mt-1" style="display:block; color:var(--text-muted); font-size:0.78rem;">
+                        <i class="fa-solid fa-circle-check text-emerald"></i> فحص تلقائي لاستبعاد أي جهة اتصال أُرسل لها من قبل، وضمان عدم تكرار إرسال نفس العرض أو الحملة لنفس الشخص.
+                    </small>
+                </div>
+
+                <!-- Audience Volume & Limiting (Exact Count or Percentage) -->
+                <div class="settings-subcard" style="background: rgba(59, 130, 246, 0.06); border: 1px solid rgba(59, 130, 246, 0.25); border-radius: 10px; padding: 12px 14px; margin-bottom: 16px;">
+                    <div class="settings-subcard-title" style="color:var(--cyan); font-weight:700; margin-bottom:10px; display:flex; align-items:center; gap:6px;">
+                        <i class="fa-solid fa-sliders"></i> تحديد كمية أو نسبة الإرسال (حجم الحملة):
+                    </div>
+                    <div class="grid-2-col" style="align-items:flex-end;">
+                        <div class="form-group mb-0">
+                            <label style="font-size:0.83rem;">نوع التحديد:</label>
+                            <select id="campLimitType" onchange="handleCampLimitTypeChange()">
+                                <option value="all">🚀 إرسال لكامل الجمهور المتاح بالكامل</option>
+                                <option value="count">🔢 إرسال لعدد محدد فقط (مثلاً أول 100 أو 200 عميل)</option>
+                                <option value="percent">📊 إرسال بنسبة مئوية % (مثلاً 25% أو 50% من الجمهور)</option>
+                            </select>
+                        </div>
+                        <div class="form-group mb-0" id="campLimitValueWrapper" style="display:none;">
+                            <label id="campLimitValueLabel" style="font-size:0.83rem;">العدد المطلوب:</label>
+                            <div style="position:relative; display:flex; align-items:center;">
+                                <input type="number" id="campLimitValue" min="1" value="100" style="padding-left:55px;" oninput="updateCampTargetPreview()">
+                                <span id="campLimitSuffix" style="position:absolute; left:12px; font-size:0.8rem; color:var(--text-muted); font-weight:700;">عميل</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Live Target Preview Box -->
+                    <div class="mt-3 p-2" id="campTargetPreviewBox" style="background:rgba(0,0,0,0.35); border-radius:8px; border:1px solid rgba(255,255,255,0.08); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                        <div style="font-size:0.86rem; color:var(--text-primary);">
+                            <i class="fa-solid fa-bullseye text-cyan"></i> إجمالي الجمهور المستهدف فعلياً:
+                            <strong id="campTargetFinalCount" style="color:#10b981; font-size:1.15rem; margin-right:4px;">0</strong> جهة اتصال
+                        </div>
+                        <div id="campTargetBreakdownText" style="font-size:0.76rem; color:var(--text-muted);">
+                            (جاري حساب الأرقام...)
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label>نوع ومصدر الرسائل:</label>
+                    <div class="radio-toggle-group">
+                        <label class="radio-card">
+                            <input type="radio" name="campMsgType" value="single" checked onchange="toggleCampMsgTypeUI()">
+                            <span>رسالة مخصصة مع تنويع ذكي تلقائي (موصى به)</span>
+                        </label>
+                        <label class="radio-card">
+                            <input type="radio" name="campMsgType" value="sequence" onchange="toggleCampMsgTypeUI()">
+                            <span>استخدام سلسلة رسائل بالترتيب المحدد</span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="form-group" id="campSequenceWrapper" style="display: none;">
+                    <label>اختر سلسلة الرسائل:</label>
+                    <select id="campSequenceSelect"></select>
+                </div>
+
+                <div class="form-group" id="campSingleMsgWrapper">
+                    <label>نص الرسالة المباشر (تصل كما كتبتها تماماً بدون أي إضافات، مع حماية التشفير الرقمي لمنع الحظر):</label>
+                    <textarea id="campSingleMsg" rows="4" placeholder="اكتب نص رسالتك المباشر هنا... (يدعم {الاسم} أو Spintax مثل {خيار1|خيار2})"></textarea>
+                    
+                    <!-- Safety Snippets & CTA Bar -->
+                    <div class="safety-snippets-bar mt-2 mb-2" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                        <span style="font-size:0.78rem; color:var(--text-muted); font-weight:700;"><i class="fa-solid fa-shield-halved text-emerald"></i> صيغ الأمان وحماية الخط:</span>
+                        <button type="button" class="btn btn-sm btn-outline" onclick="appendTwoWayChatCTA()" style="font-size:0.75rem; padding:3px 8px; border-color:rgba(16,185,129,0.4); color:#10b981;" title="يجعل العميل يرد عليك بكلمة 'تم'، مما يسقط شريط الحظر والإبلاغ عن رقمك نهائياً">
+                            <i class="fa-solid fa-reply"></i> + طلب الرد بـ (تم) لإلغاء شريط الإبلاغ
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline" onclick="appendSaveContactCTA()" style="font-size:0.75rem; padding:3px 8px; border-color:rgba(59,130,246,0.4); color:#60a5fa;" title="يطلب من العميل حفظ رقمك لتثبيت المحادثة">
+                            <i class="fa-solid fa-address-book"></i> + طلب حفظ الرقم في الهاتف
+                        </button>
+                    </div>
+
+                    <div class="quick-emoji-bar">
+                        <span class="emoji-bar-label"><i class="fa-regular fa-face-smile"></i> إيموجي سريع:</span>
+                        <div class="emoji-list">
+                            <button type="button" class="btn-emoji" onclick="insertEmoji('campSingleMsg', '🐔')">🐔</button>
+                            <button type="button" class="btn-emoji" onclick="insertEmoji('campSingleMsg', '🍗')">🍗</button>
+                            <button type="button" class="btn-emoji" onclick="insertEmoji('campSingleMsg', '⭐')">⭐</button>
+                            <button type="button" class="btn-emoji" onclick="insertEmoji('campSingleMsg', '🔥')">🔥</button>
+                            <button type="button" class="btn-emoji" onclick="insertEmoji('campSingleMsg', '✨')">✨</button>
+                            <button type="button" class="btn-emoji" onclick="insertEmoji('campSingleMsg', '📦')">📦</button>
+                            <button type="button" class="btn-emoji" onclick="insertEmoji('campSingleMsg', '📞')">📞</button>
+                            <button type="button" class="btn-emoji" onclick="insertEmoji('campSingleMsg', '📍')">📍</button>
+                            <button type="button" class="btn-emoji" onclick="insertEmoji('campSingleMsg', '💰')">💰</button>
+                            <button type="button" class="btn-emoji" onclick="insertEmoji('campSingleMsg', '📢')">📢</button>
+                            <button type="button" class="btn-emoji" onclick="insertEmoji('campSingleMsg', '👍')">👍</button>
+                            <button type="button" class="btn-emoji" onclick="insertEmoji('campSingleMsg', '💯')">💯</button>
+                        </div>
+                    </div>
+                    <small class="form-hint"><i class="fa-solid fa-circle-check text-emerald"></i> ملاحظة: النص يحافظ على الأسعار والمنتجات كما كتبتها، مع تغيير الشكل والرموز وتشفير البصمة تلقائياً لكل مستلم.</small>
+                    
+                    <!-- Live Polymorphic Preview Trigger -->
+                    <div class="mt-2 mb-1">
+                        <button type="button" class="btn btn-sm btn-secondary" onclick="previewPolymorphicVariations()" style="font-size:0.82rem; width:100%; border:1px dashed var(--cyan); color:var(--cyan); background:rgba(6,182,212,0.06); padding:8px 12px; border-radius:8px;">
+                            <i class="fa-solid fa-wand-magic-sparkles"></i> <strong>معاينة أشكال وصيغ التنويع الحية (شاهد كيف ستصل لـ 3 عملاء مختلفين بأشكال وصيغ فريدة)</strong>
+                        </button>
+                        <div id="polymorphicPreviewArea" style="display:none; margin-top:10px; background:rgba(0,0,0,0.35); border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:12px;">
+                            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                                <strong style="color:var(--cyan); font-size:0.85rem;"><i class="fa-solid fa-shapes"></i> نماذج واقعية لتغيير الشكل والصيغة لكل مستلم:</strong>
+                                <button type="button" class="action-btn" onclick="previewPolymorphicVariations()" title="توليد نماذج أخرى جديدة"><i class="fa-solid fa-rotate-right"></i> تنويع جديد</button>
+                            </div>
+                            <div id="polymorphicSamplesGrid" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap:10px;">
+                                <!-- Populated dynamically by JS -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Campaign Media Upload -->
+                <div class="form-group media-upload-wrapper" id="campMediaWrapper">
+                    <label><i class="fa-solid fa-image text-cyan"></i> إرفاق صورة العرض أو بنر الحملة (اختياري مع نص توضيحي Caption):</label>
+                    <div class="media-upload-box" onclick="document.getElementById('campMediaInput').click()">
+                        <input type="file" id="campMediaInput" accept="image/*,video/*" style="display:none;" onchange="handleMediaSelected(this, 'campMediaPreview', 'campMediaPath', 'campMediaPlaceholder', 'campMediaImg', 'campMediaName')">
+                        <input type="hidden" id="campMediaPath">
+                        <div class="media-upload-placeholder" id="campMediaPlaceholder">
+                            <i class="fa-solid fa-cloud-arrow-up" style="font-size:1.6rem; color:var(--cyan); margin-bottom:6px;"></i>
+                            <div style="font-size:0.88rem; font-weight:600; color:var(--text-main);">انقر لرفع صورة الحملة أو بنر العرض الترويجي</div>
+                            <div style="font-size:0.75rem; color:var(--text-muted); margin-top:2px;">سيتم إرسال الصورة للمستلمين مع النص التوضيحي (Caption) المشفر رقمياً لتفادي حظر واتساب</div>
+                        </div>
+                        <div class="media-upload-preview" id="campMediaPreview" style="display:none;">
+                            <img src="" id="campMediaImg" alt="بنر الحملة">
+                            <div class="media-preview-info">
+                                <span class="media-filename" id="campMediaName"></span>
+                                <button type="button" class="btn-remove-media" onclick="event.stopPropagation(); removeUploadedMedia('campMediaInput', 'campMediaPreview', 'campMediaPath', 'campMediaPlaceholder')">
+                                    <i class="fa-solid fa-trash-can"></i> حذف الصورة
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Scheduling & Anti-Ban System (Batch & Rest) -->
+                <div class="advanced-settings-box">
+                    <h4><i class="fa-solid fa-shield-halved text-emerald"></i> نظام التقسيم الذكي وفترات الراحة لمنع الحظر (Smart Anti-Ban Engine)</h4>
+
+                    <!-- 1. Start Schedule -->
+                    <div class="settings-subcard">
+                        <div class="settings-subcard-title">
+                            <i class="fa-regular fa-clock text-cyan"></i> موعد وتاريخ بدء الحملة:
+                        </div>
+                        <input type="datetime-local" id="campScheduledAt" onchange="checkCampaignTimingSafety()">
+                        <small class="form-hint mt-2" style="display:block;"><i class="fa-solid fa-info-circle"></i> اتركه فارغاً لبدء الحملة فوراً الآن عند الضغط على زر الإطلاق.</small>
+                    </div>
+
+                    <!-- 2. Random Delay Settings -->
+                    <div class="settings-subcard">
+                        <div class="settings-subcard-title">
+                            <i class="fa-solid fa-stopwatch text-emerald"></i> الفاصل الزمني العشوائي بين كل رسالة (لتفادي كشف السلوك الآلي):
+                        </div>
+                        <div class="timing-inputs-row">
+                            <div class="timing-input-group">
+                                <label>الحد الأدنى:</label>
+                                <input type="number" id="campMinDelay" min="5" value="15">
+                                <span class="suffix">ثواني</span>
+                            </div>
+                            <div class="timing-input-group">
+                                <label>الحد الأقصى:</label>
+                                <input type="number" id="campMaxDelay" min="8" value="25">
+                                <span class="suffix">ثواني</span>
+                            </div>
+                        </div>
+                        <small class="form-hint mt-2" style="display:block;">يختار النظام وقتاً عشوائياً مختلفاً بين هذين الرقمين لكل رسالة لمحاكاة اليد البشرية وتفادي رادار واتساب.</small>
+                    </div>
+
+                    <!-- 3. Batching & Cool-Down Rest -->
+                    <div class="settings-subcard">
+                        <div class="settings-subcard-title">
+                            <i class="fa-solid fa-bed text-orange"></i> تقسيم الدفعات وفترات التبريد الذاتي للرقم:
+                        </div>
+                        <div class="timing-inputs-row">
+                            <div class="timing-input-group">
+                                <label><i class="fa-solid fa-layer-group text-blue"></i> دفعة من:</label>
+                                <input type="number" id="campBatchSize" min="5" value="15">
+                                <span class="suffix">رسالة</span>
+                            </div>
+                            <div class="timing-input-group">
+                                <label><i class="fa-solid fa-mug-hot text-orange"></i> تبريد لمدة:</label>
+                                <input type="number" id="campRestMinutes" min="2" value="10">
+                                <span class="suffix">دقائق</span>
+                            </div>
+                        </div>
+                        <small class="form-hint mt-2" style="display:block;">يتوقف السيرفر تلقائياً لأخذ راحة وتبريد الرقم بعد كل 15 رسالة لمدة 10 دقائق لإبقاء الخط بارداً وآمناً.</small>
+                    </div>
+
+                    <div class="mt-2">
+                        <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:0.88rem; font-weight:700; color:var(--text-primary);">
+                            <input type="checkbox" id="campAutoSpin" checked style="width:18px; height:18px; accent-color:#10b981;">
+                            <span><i class="fa-solid fa-wand-magic-sparkles text-emerald"></i> تفعيل محرك التحوير وتغيير الشكل التلقائي لكل رسالة (Polymorphic Engine) لمنع حظر واتساب نهائياً.</span>
+                        </label>
+                        <small class="form-hint" style="display:block; margin-right:26px; color:var(--text-muted); font-size:0.78rem;">
+                            يقوم النظام تلقائياً بتغيير البدايات، الخواتيم، الرموز، النقاط، تبديل المترادفات وتغيير بصمة الصورة، بحيث لا تخرج رسالتان متطابقتان لسيرفرات واتساب نهائياً.
+                        </small>
+                    </div>
+                </div>
+
+                <!-- Off-Hours Warning Notice -->
+                <div id="campOffHoursWarning" class="p-2 mb-3 mt-2" style="display:none; background:rgba(245,158,11,0.12); border:1px solid rgba(245,158,11,0.3); border-radius:8px; font-size:0.8rem; color:#fbbf24;">
+                    <i class="fa-solid fa-moon"></i> <span id="campOffHoursWarningText">تنبيه: الوقت الحالي خارج ساعات الذروة الموصى بها. الإرسال في أوقات متأخرة قد يزيد احتمالية قيام الزبائن بحظر الرقم.</span>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" onclick="closeModal('campaignModal')">إلغاء</button>
+                    <button type="submit" class="btn btn-primary" id="btnSubmitCampaign">
+                        <i class="fa-solid fa-rocket"></i> إطلاق / جدولة الحملة
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal: Send Direct Message to Group -->
+    <div id="groupDirectSendModal" class="modal">
+        <div class="modal-content max-w-600">
+            <div class="modal-header">
+                <h3><i class="fa-solid fa-paper-plane text-emerald"></i> إرسال رسالة إلى المجموعة</h3>
+                <button class="modal-close" onclick="closeModal('groupDirectSendModal')">&times;</button>
+            </div>
+            <form id="groupDirectSendForm" onsubmit="handleSendGroupDirect(event)">
+                <input type="hidden" id="gSendGroupId">
+                <input type="hidden" id="gSendAccountId">
+                <input type="hidden" id="gSendGroupJid">
+
+                <div class="selected-target-card mb-3" style="display:flex;">
+                    <div class="target-card-info">
+                        <span class="target-badge">مجموعة واتساب</span>
+                        <strong id="gSendGroupName">اسم المجموعة</strong>
+                        <span id="gSendAccountName" class="target-phone">الرقم التابع له</span>
+                    </div>
+                    <span id="gSendMembersCount" class="badge-members" style="background:rgba(6,182,212,0.15); color:var(--cyan); padding:4px 10px; border-radius:6px; font-size:0.8rem; font-weight:700;">0 عضو</span>
+                </div>
+
+                <div class="form-group">
+                    <label>نص الرسالة للمجموعة:</label>
+                    <textarea id="gSendMessageText" rows="4" placeholder="اكتب رسالتك أو منشورك لأعضاء هذه المجموعة هنا..." required></textarea>
+                    
+                    <!-- Quick Emoji Bar -->
+                    <div class="quick-emoji-bar">
+                        <span class="emoji-bar-label"><i class="fa-regular fa-face-smile"></i> إيموجي سريع:</span>
+                        <div class="emoji-list">
+                            <button type="button" class="btn-emoji" onclick="insertEmoji('gSendMessageText', '🐔')">🐔</button>
+                            <button type="button" class="btn-emoji" onclick="insertEmoji('gSendMessageText', '🍗')">🍗</button>
+                            <button type="button" class="btn-emoji" onclick="insertEmoji('gSendMessageText', '⭐')">⭐</button>
+                            <button type="button" class="btn-emoji" onclick="insertEmoji('gSendMessageText', '🔥')">🔥</button>
+                            <button type="button" class="btn-emoji" onclick="insertEmoji('gSendMessageText', '✨')">✨</button>
+                            <button type="button" class="btn-emoji" onclick="insertEmoji('gSendMessageText', '📦')">📦</button>
+                            <button type="button" class="btn-emoji" onclick="insertEmoji('gSendMessageText', '📞')">📞</button>
+                            <button type="button" class="btn-emoji" onclick="insertEmoji('gSendMessageText', '📍')">📍</button>
+                            <button type="button" class="btn-emoji" onclick="insertEmoji('gSendMessageText', '💰')">💰</button>
+                            <button type="button" class="btn-emoji" onclick="insertEmoji('gSendMessageText', '📢')">📢</button>
+                            <button type="button" class="btn-emoji" onclick="insertEmoji('gSendMessageText', '👍')">👍</button>
+                            <button type="button" class="btn-emoji" onclick="insertEmoji('gSendMessageText', '💯')">💯</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Group Media Upload -->
+                <div class="form-group media-upload-wrapper">
+                    <label><i class="fa-solid fa-image text-cyan"></i> إرفاق صورة أو بنر للمجموعة (اختياري مع نص توضيحي Caption):</label>
+                    <div class="media-upload-box" onclick="document.getElementById('groupMediaInput').click()">
+                        <input type="file" id="groupMediaInput" accept="image/*,video/*" style="display:none;" onchange="handleMediaSelected(this, 'groupMediaPreview', 'groupMediaPath', 'groupMediaPlaceholder', 'groupMediaImg', 'groupMediaName')">
+                        <input type="hidden" id="groupMediaPath">
+                        <div class="media-upload-placeholder" id="groupMediaPlaceholder">
+                            <i class="fa-solid fa-cloud-arrow-up" style="font-size:1.6rem; color:var(--cyan); margin-bottom:6px;"></i>
+                            <div style="font-size:0.88rem; font-weight:600; color:var(--text-main);">انقر لرفع صورة أو بنر العرض لإرساله في الجروب</div>
+                            <div style="font-size:0.75rem; color:var(--text-muted); margin-top:2px;">يدعم إرسال صور العروض والأسعار مع النص كـ Caption في الجروب</div>
+                        </div>
+                        <div class="media-upload-preview" id="groupMediaPreview" style="display:none;">
+                            <img src="" id="groupMediaImg" alt="صورة الجروب">
+                            <div class="media-preview-info">
+                                <span class="media-filename" id="groupMediaName"></span>
+                                <button type="button" class="btn-remove-media" onclick="event.stopPropagation(); removeUploadedMedia('groupMediaInput', 'groupMediaPreview', 'groupMediaPath', 'groupMediaPlaceholder')">
+                                    <i class="fa-solid fa-trash-can"></i> حذف الصورة
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" onclick="closeModal('groupDirectSendModal')">إلغاء</button>
+                    <button type="submit" class="btn btn-primary" id="btnSubmitGroupSend">
+                        <i class="fa-solid fa-paper-plane"></i> إرسال الآن للجروب
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="/js/app.js"></script>
+</body>
+</html>
