@@ -2396,15 +2396,27 @@ img {
     max-width: 100%;
 }
 
-.topbar-avatar,
-img.topbar-avatar {
-    width: 40px !important;
-    height: 40px !important;
-    min-width: 40px !important;
-    max-width: 40px !important;
+.topbar-avatar {
+    width: 38px !important;
+    height: 38px !important;
+    min-width: 38px !important;
+    max-width: 38px !important;
     border-radius: 50% !important;
     object-fit: cover !important;
-    display: block !important;
+    flex-shrink: 0 !important;
+}
+
+img.topbar-avatar {
+    width: 38px !important;
+    height: 38px !important;
+    border-radius: 50% !important;
+    object-fit: cover !important;
+    border: 2px solid var(--primary);
+}
+
+.topbar-avatar[style*="display: none"],
+.topbar-avatar[style*="display:none"] {
+    display: none !important;
 }
 
 .acc-avatar,

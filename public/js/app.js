@@ -184,19 +184,23 @@ function updateTopbarIdentity() {
         nameEl.textContent = 'لا يوجد رقم مسجل';
         phoneEl.textContent = 'اضغط لربط رقم';
         if (dot) dot.className = 'status-dot disconnected';
-        if (avatarImg) avatarImg.style.display = 'none';
-        if (avatarFallback) avatarFallback.style.display = 'flex';
+        if (avatarImg) avatarImg.style.setProperty('display', 'none', 'important');
+        if (avatarFallback) avatarFallback.style.setProperty('display', 'flex', 'important');
         return;
     }
 
     const pic = targetAcc.profile_pic_url || targetAcc.profilePicUrl;
     if (pic && avatarImg && avatarFallback) {
         avatarImg.src = pic;
-        avatarImg.style.display = 'block';
-        avatarFallback.style.display = 'none';
+        avatarImg.style.setProperty('display', 'block', 'important');
+        avatarFallback.style.setProperty('display', 'none', 'important');
+        avatarImg.onerror = () => {
+            avatarImg.style.setProperty('display', 'none', 'important');
+            avatarFallback.style.setProperty('display', 'flex', 'important');
+        };
     } else if (avatarImg && avatarFallback) {
-        avatarImg.style.display = 'none';
-        avatarFallback.style.display = 'flex';
+        avatarImg.style.setProperty('display', 'none', 'important');
+        avatarFallback.style.setProperty('display', 'flex', 'important');
     }
 
     const displayName = targetAcc.user_name ? `${targetAcc.name} (${targetAcc.user_name})` : targetAcc.name;
