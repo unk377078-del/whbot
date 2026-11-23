@@ -29,6 +29,19 @@ document.addEventListener('DOMContentLoaded', () => {
     fetchCampaignReminders();
     setInterval(fetchCampaignReminders, 30000);
     initInboxSocketListener();
+
+    document.addEventListener('click', (e) => {
+        const dropdown = document.getElementById('customBranchDropdown');
+        if (dropdown && dropdown.classList.contains('open') && !dropdown.contains(e.target)) {
+            closeBranchDropdown();
+        }
+    });
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+            closeBranchDropdown();
+        }
+    });
 });
 
 // ================= SOCKET.IO LISTENERS =================
@@ -205,7 +218,9 @@ function updateTopbarIdentity() {
 
     const displayName = targetAcc.user_name ? `${targetAcc.name} (${targetAcc.user_name})` : targetAcc.name;
     nameEl.textContent = displayName;
-    phoneEl.textContent = targetAcc.phone ? targetAcc.phone : (targetAcc.isConnected ? 'متصل وجاهز' : (targetAcc.status === 'scan_qr' ? 'بانتظار المسح' : 'غير متصل'));
+    phoneEl.innerHTML = targetAcc.phone ? 
+        `<i class="fa-solid fa-mobile-screen" style="font-size:0.75rem; color:var(--primary); margin-left:4px;"></i><span dir="ltr">${escapeHtml(targetAcc.phone)}</span>` : 
+        (targetAcc.isConnected ? 'متصل وجاهز' : (targetAcc.status === 'scan_qr' ? 'بانتظار المسح' : 'غير متصل'));
 
     if (dot) {
         dot.className = 'status-dot ' + (targetAcc.isConnected ? 'connected' : (targetAcc.status === 'scan_qr' ? 'scan_qr' : 'disconnected'));
@@ -217,11 +232,101 @@ function updateTopbarIdentity() {
     const sidePhone = document.getElementById('sidebarBranchPhone');
     const sideQuota = document.getElementById('sidebarBranchQuota');
     if (sideDot) sideDot.className = 'branch-status-dot ' + (targetAcc.isConnected ? 'online' : 'offline');
-    if (sidePhone) sidePhone.textContent = targetAcc.phone ? targetAcc.phone : (targetAcc.isConnected ? 'متصل' : 'غير متصل');
+    if (sidePhone) {
+        sidePhone.innerHTML = targetAcc.phone ? 
+            `<i class="fa-solid fa-mobile-screen"></i> <span dir="ltr">${escapeHtml(targetAcc.phone)}</span>` : 
+            (targetAcc.isConnected ? 'متصل' : 'غير متصل');
+    }
     if (sideQuota && targetAcc.sentToday !== undefined) {
         const left = Math.max(0, 80 - (targetAcc.sentToday || 0));
-        sideQuota.textContent = `المتبقي: ${left} رسالة`;
+        sideQuota.innerHTML = `<i class="fa-solid fa-shield-halved"></i> <span>المتبقي: ${left} رسالة</span>`;
     }
+    renderCustomBranchDropdown();
+}
+
+function toggleBranchDropdown(event) {
+    if (event) {
+        event.stopPropagation();
+        event.preventDefault();
+    }
+    const dropdown = document.getElementById('customBranchDropdown');
+    const btn = document.getElementById('branchDropdownBtn');
+    if (!dropdown) return;
+    const isOpen = dropdown.classList.toggle('open');
+    if (btn) btn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+}
+
+function closeBranchDropdown() {
+    const dropdown = document.getElementById('customBranchDropdown');
+    const btn = document.getElementById('branchDropdownBtn');
+    if (dropdown) dropdown.classList.remove('open');
+    if (btn) btn.setAttribute('aria-expanded', 'false');
+}
+
+function selectBranchAccount(accId) {
+    closeBranchDropdown();
+    const activeSelect = document.getElementById('activeAccountSelect');
+    if (activeSelect) activeSelect.value = accId;
+    handleAccountSwitch(accId);
+}
+
+function renderCustomBranchDropdown() {
+    const menu = document.getElementById('branchDropdownMenu');
+    const btnName = document.getElementById('branchBtnName');
+    const btnPhone = document.getElementById('branchBtnPhone');
+    const btnDot = document.getElementById('branchBtnDot');
+
+    if (!menu) return;
+
+    const currentId = activeAccountId ? Number(activeAccountId) : (accountsList[0] ? accountsList[0].id : 1);
+    const activeAcc = accountsList.find(a => a.id === currentId) || accountsList[0];
+
+    if (activeAcc) {
+        if (btnName) btnName.textContent = activeAcc.name;
+        if (btnPhone) {
+            btnPhone.innerHTML = `<i class="fa-solid fa-mobile-screen"></i> <span>${activeAcc.phone ? escapeHtml(activeAcc.phone) : 'بدون رقم'}</span>`;
+        }
+        if (btnDot) {
+            btnDot.className = 'branch-dot ' + (activeAcc.isConnected ? 'online' : (activeAcc.status === 'scan_qr' ? 'scan_qr' : 'offline'));
+        }
+    } else {
+        if (btnName) btnName.textContent = 'لا توجد أرقام مسجلة';
+        if (btnPhone) btnPhone.innerHTML = `<i class="fa-solid fa-mobile-screen"></i> <span>--</span>`;
+        if (btnDot) btnDot.className = 'branch-dot offline';
+    }
+
+    if (accountsList.length === 0) {
+        menu.innerHTML = '<div class="branch-menu-empty">لا توجد أرقام مسجلة بعد. اضغط "ربط رقم" للبدء.</div>';
+        return;
+    }
+
+    let menuHtml = '';
+    accountsList.forEach(a => {
+        const isSelected = (a.id === currentId);
+        const statusClass = a.isConnected ? 'online' : (a.status === 'scan_qr' ? 'scan_qr' : 'offline');
+        const phoneFormatted = a.phone ? escapeHtml(a.phone) : 'بدون رقم مسجل';
+        const pic = a.profile_pic_url || a.profilePicUrl;
+
+        menuHtml += `
+            <div class="branch-menu-item ${isSelected ? 'active' : ''}" onclick="selectBranchAccount(${a.id})" role="option" aria-selected="${isSelected}">
+                <div class="branch-item-left">
+                    <span class="branch-item-dot ${statusClass}"></span>
+                    ${pic ? 
+                        `<img src="${escapeHtml(pic)}" class="branch-item-avatar" alt="" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                         <div class="branch-item-avatar-fallback" style="display:none;"><i class="fa-brands fa-whatsapp"></i></div>` : 
+                        `<div class="branch-item-avatar-fallback"><i class="fa-brands fa-whatsapp"></i></div>`
+                    }
+                    <div class="branch-item-meta">
+                        <strong class="branch-item-name">${escapeHtml(a.name)}</strong>
+                        <span class="branch-item-phone" dir="ltr"><i class="fa-solid fa-mobile-screen"></i> <span>${phoneFormatted}</span></span>
+                    </div>
+                </div>
+                ${isSelected ? '<i class="fa-solid fa-check branch-item-check"></i>' : ''}
+            </div>
+        `;
+    });
+
+    menu.innerHTML = menuHtml;
 }
 
 function renderAccountsSelectDropdowns() {
@@ -238,7 +343,7 @@ function renderAccountsSelectDropdowns() {
         activeSelect.innerHTML = '';
         accountsList.forEach(a => {
             const statusIcon = a.isConnected ? '🟢' : (a.status === 'scan_qr' ? '🟡' : '🔴');
-            const phoneText = a.phone ? `(${a.phone})` : '';
+            const phoneText = a.phone ? `📱 ${a.phone}` : '';
             activeSelect.innerHTML += `<option value="${a.id}">${statusIcon} ${escapeHtml(a.name)} ${phoneText}</option>`;
         });
         activeSelect.value = defaultAccId;
@@ -248,7 +353,7 @@ function renderAccountsSelectDropdowns() {
         campSelect.innerHTML = '';
         accountsList.forEach(a => {
             const statusIcon = a.isConnected ? '🟢' : '🔴';
-            campSelect.innerHTML += `<option value="${a.id}">${statusIcon} ${escapeHtml(a.name)} ${a.phone ? `(${a.phone})` : ''}</option>`;
+            campSelect.innerHTML += `<option value="${a.id}">${statusIcon} ${escapeHtml(a.name)} ${a.phone ? `📱 ${a.phone}` : ''}</option>`;
         });
         campSelect.value = defaultAccId;
     }
@@ -256,7 +361,7 @@ function renderAccountsSelectDropdowns() {
     if (importSelect) {
         importSelect.innerHTML = '';
         accountsList.forEach(a => {
-            importSelect.innerHTML += `<option value="${a.id}">${escapeHtml(a.name)} ${a.phone ? `(${a.phone})` : ''}</option>`;
+            importSelect.innerHTML += `<option value="${a.id}">${escapeHtml(a.name)} ${a.phone ? `📱 ${a.phone}` : ''}</option>`;
         });
         importSelect.value = defaultAccId;
     }
@@ -264,7 +369,7 @@ function renderAccountsSelectDropdowns() {
     if (quickSelect) {
         quickSelect.innerHTML = '';
         accountsList.forEach(a => {
-            quickSelect.innerHTML += `<option value="${a.id}">${escapeHtml(a.name)} ${a.phone ? `(${a.phone})` : ''}</option>`;
+            quickSelect.innerHTML += `<option value="${a.id}">${escapeHtml(a.name)} ${a.phone ? `📱 ${a.phone}` : ''}</option>`;
         });
         quickSelect.value = defaultAccId;
     }
@@ -280,10 +385,12 @@ function renderAccountsSelectDropdowns() {
     if (autoReplySelect) {
         autoReplySelect.innerHTML = '';
         accountsList.forEach(a => {
-            autoReplySelect.innerHTML += `<option value="${a.id}">${escapeHtml(a.name)} ${a.phone ? `(${a.phone})` : ''}</option>`;
+            autoReplySelect.innerHTML += `<option value="${a.id}">${escapeHtml(a.name)} ${a.phone ? `📱 ${a.phone}` : ''}</option>`;
         });
         autoReplySelect.value = defaultAccId;
     }
+
+    renderCustomBranchDropdown();
 }
 
 function handleAccountSwitch(val) {
@@ -338,7 +445,7 @@ function renderContactsAccountTabsBar() {
             <button type="button" class="account-pill-btn ${isActive ? 'active' : ''}" onclick="switchContactsAccount(${a.id})">
                 <i class="fa-solid ${icon}"></i>
                 <span>${escapeHtml(a.name)}</span>
-                ${a.phone ? `<small dir="ltr">(${escapeHtml(a.phone)})</small>` : ''}
+                ${a.phone ? `<small dir="ltr"><i class="fa-solid fa-mobile-screen"></i> ${escapeHtml(a.phone)}</small>` : ''}
                 <span class="pill-count">${total} جهة مسجلة</span>
             </button>
         `;
@@ -387,7 +494,7 @@ function renderOverviewAccountsGrid() {
                     </div>
                     <div class="acc-mini-details">
                         <strong>${escapeHtml(a.name)} ${a.user_name ? `<small style="color:var(--primary); font-weight:normal;">(${escapeHtml(a.user_name)})</small>` : ''}</strong>
-                        <span>${a.phone ? a.phone : (isQr ? 'بانتظار مسح الـ QR' : 'غير متصل')}</span>
+                        <span>${a.phone ? `<span dir="ltr" style="display:inline-flex; align-items:center; gap:4px;"><i class="fa-solid fa-mobile-screen" style="color:var(--primary); font-size:0.75rem;"></i> ${escapeHtml(a.phone)}</span>` : (isQr ? 'بانتظار مسح الـ QR' : 'غير متصل')}</span>
                     </div>
                 </div>
                 <div>
@@ -443,7 +550,7 @@ function renderAccountsCardsGrid() {
                             </div>
                             <div class="acc-meta">
                                 <h3>${escapeHtml(a.name)}</h3>
-                                <p dir="ltr" style="text-align:right;">${a.phone ? a.phone : 'لم يتم ربط رقم الهاتف بعد'}</p>
+                                <p dir="ltr" style="text-align:right; display:flex; align-items:center; gap:6px;"><i class="fa-solid fa-mobile-screen" style="color:var(--primary);"></i> <span>${a.phone ? escapeHtml(a.phone) : 'لم يتم ربط رقم الهاتف بعد'}</span></p>
                                 ${a.user_name ? `<span class="acc-whatsapp-name"><i class="fa-solid fa-circle-check"></i> الاسم على واتساب: <strong>${escapeHtml(a.user_name)}</strong></span>` : ''}
                             </div>
                         </div>

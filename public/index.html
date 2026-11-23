@@ -32,20 +32,34 @@
                 </div>
             </div>
 
-            <!-- Active Account Selector / Switcher with Profile Picture -->
+            <!-- Active Account Selector / Switcher with Custom Dropdown -->
             <div class="account-selector-box">
                 <div class="branch-selector-header">
                     <label><i class="fa-solid fa-store text-emerald"></i> الفرع النشط حالياً:</label>
-                    <span class="branch-status-dot online" id="sidebarBranchStatusDot"></span>
+                    <span class="branch-status-dot online" id="sidebarBranchStatusDot" title="حالة اتصال الفرع"></span>
                 </div>
-                <div class="custom-select-wrapper">
-                    <select id="activeAccountSelect" onchange="handleAccountSwitch(this.value)">
+                <div class="custom-branch-dropdown" id="customBranchDropdown">
+                    <button type="button" class="branch-dropdown-btn" id="branchDropdownBtn" onclick="toggleBranchDropdown(event)" aria-haspopup="listbox" aria-expanded="false" title="اضغط لتبديل الفرع">
+                        <div class="branch-btn-main">
+                            <span class="branch-dot online" id="branchBtnDot"></span>
+                            <div class="branch-btn-info">
+                                <span class="branch-btn-name" id="branchBtnName">جاري التحميل...</span>
+                                <span class="branch-btn-phone" id="branchBtnPhone" dir="ltr"><i class="fa-solid fa-mobile-screen"></i> <span>--</span></span>
+                            </div>
+                        </div>
+                        <i class="fa-solid fa-chevron-down branch-chevron" id="branchChevron"></i>
+                    </button>
+                    <div class="branch-dropdown-menu" id="branchDropdownMenu" role="listbox">
+                        <!-- يتم ملء القائمة برمجياً عبر renderCustomBranchDropdown() -->
+                    </div>
+                    <!-- Hidden native select for script compatibility -->
+                    <select id="activeAccountSelect" onchange="handleAccountSwitch(this.value)" style="display:none;">
                         <option value="all">كل الأرقام المسجلة</option>
                     </select>
                 </div>
                 <div class="branch-mini-info" id="sidebarBranchMiniInfo">
-                    <span id="sidebarBranchPhone">--</span>
-                    <span class="branch-safe-quota" id="sidebarBranchQuota" title="الرصيد الآمن المتبقي اليوم">الرصيد: --</span>
+                    <span id="sidebarBranchPhone" class="sidebar-branch-phone" dir="ltr"><i class="fa-solid fa-mobile-screen"></i> <span>--</span></span>
+                    <span class="branch-safe-quota" id="sidebarBranchQuota" title="الرصيد الآمن المتبقي اليوم"><i class="fa-solid fa-shield-halved"></i> <span>الرصيد: --</span></span>
                 </div>
             </div>
 

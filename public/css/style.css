@@ -1,4 +1,5 @@
 :root {
+    color-scheme: dark;
     --bg-main: #090d16;
     --bg-card: #111827;
     --bg-card-hover: #162032;
@@ -33,6 +34,65 @@
     margin: 0;
     padding: 0;
     font-family: 'Cairo', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+}
+
+/* ==========================================================================
+   Modern Minimalist Dark Scrollbars (Global)
+   ========================================================================== */
+html {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+}
+
+::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+
+::-webkit-scrollbar-track {
+    background: rgba(0, 0, 0, 0.12);
+    border-radius: 10px;
+}
+
+::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.18);
+    border-radius: 10px;
+    border: 1px solid transparent;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: var(--primary);
+    box-shadow: 0 0 10px rgba(16, 185, 129, 0.5);
+}
+
+::-webkit-scrollbar-corner {
+    background: transparent;
+}
+
+.nav-menu,
+.sidebar,
+.tab-content,
+.contacts-table-container,
+.table-responsive,
+.branch-dropdown-menu,
+.chat-messages-container,
+.modal-body {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(16, 185, 129, 0.3) rgba(0, 0, 0, 0.12);
+}
+
+.nav-menu::-webkit-scrollbar-thumb,
+.contacts-table-container::-webkit-scrollbar-thumb,
+.branch-dropdown-menu::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.16);
+}
+
+.nav-menu::-webkit-scrollbar-thumb:hover,
+.contacts-table-container::-webkit-scrollbar-thumb:hover,
+.branch-dropdown-menu::-webkit-scrollbar-thumb:hover {
+    background: var(--primary);
 }
 
 body {
@@ -793,6 +853,13 @@ select, input, textarea {
     padding: 8px 12px;
     font-size: 0.88rem;
     outline: none;
+    color-scheme: dark;
+}
+
+select option {
+    background-color: #111827;
+    color: #f8fafc;
+    padding: 8px 12px;
 }
 
 select:focus, input:focus, textarea:focus {
@@ -2489,6 +2556,263 @@ img.acc-avatar-img {
     box-shadow: 0 0 6px rgba(239, 68, 68, 0.6);
 }
 
+/* ==========================================================================
+   Custom Branch Switcher Dropdown (Sidebar)
+   ========================================================================== */
+.custom-branch-dropdown {
+    position: relative;
+    width: 100%;
+}
+
+.branch-dropdown-btn {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: #0d1523;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: var(--radius-sm);
+    padding: 8px 10px;
+    color: #fff;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    text-align: right;
+    outline: none;
+}
+
+.branch-dropdown-btn:hover {
+    background: #131d30;
+    border-color: rgba(16, 185, 129, 0.4);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+}
+
+.custom-branch-dropdown.open .branch-dropdown-btn {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.25);
+    background: #131d30;
+}
+
+.branch-btn-main {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    flex: 1;
+}
+
+.branch-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    background: #ef4444;
+}
+
+.branch-dot.online {
+    background: #10b981;
+    box-shadow: 0 0 8px rgba(16, 185, 129, 0.8);
+}
+
+.branch-dot.scan_qr {
+    background: #f59e0b;
+    box-shadow: 0 0 8px rgba(245, 158, 11, 0.8);
+}
+
+.branch-dot.offline {
+    background: #ef4444;
+    box-shadow: 0 0 6px rgba(239, 68, 68, 0.6);
+}
+
+.branch-btn-info {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    text-align: right;
+    line-height: 1.25;
+}
+
+.branch-btn-name {
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: #f8fafc;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.branch-btn-phone {
+    font-size: 0.72rem;
+    color: #10b981;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    direction: ltr;
+    font-weight: 600;
+}
+
+.branch-btn-phone i {
+    font-size: 0.7rem;
+    color: #94a3b8;
+}
+
+.branch-chevron {
+    font-size: 0.75rem;
+    color: #94a3b8;
+    transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    flex-shrink: 0;
+}
+
+.custom-branch-dropdown.open .branch-chevron {
+    transform: rotate(180deg);
+    color: var(--primary);
+}
+
+/* Dropdown Menu */
+.branch-dropdown-menu {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    left: 0;
+    background: #111827;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: var(--radius-md);
+    padding: 6px;
+    box-shadow: 0 14px 35px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(16, 185, 129, 0.12);
+    z-index: 1000;
+    max-height: 280px;
+    overflow-y: auto;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(-8px);
+    transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    backdrop-filter: blur(14px);
+}
+
+.custom-branch-dropdown.open .branch-dropdown-menu {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0);
+}
+
+.branch-menu-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    transition: all 0.15s ease;
+    margin-bottom: 2px;
+    border: 1px solid transparent;
+}
+
+.branch-menu-item:last-child {
+    margin-bottom: 0;
+}
+
+.branch-menu-item:hover {
+    background: rgba(255, 255, 255, 0.06);
+    border-color: rgba(255, 255, 255, 0.08);
+}
+
+.branch-menu-item.active {
+    background: rgba(16, 185, 129, 0.14);
+    border-color: rgba(16, 185, 129, 0.35);
+}
+
+.branch-item-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    flex: 1;
+}
+
+.branch-item-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+}
+
+.branch-item-dot.online {
+    background: #10b981;
+    box-shadow: 0 0 6px rgba(16, 185, 129, 0.7);
+}
+
+.branch-item-dot.scan_qr {
+    background: #f59e0b;
+    box-shadow: 0 0 6px rgba(245, 158, 11, 0.7);
+}
+
+.branch-item-dot.offline {
+    background: #ef4444;
+}
+
+.branch-item-avatar,
+.branch-item-avatar-fallback {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    object-fit: cover;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.branch-item-avatar-fallback {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(16, 185, 129, 0.12);
+    color: var(--primary);
+    font-size: 13px;
+}
+
+.branch-item-meta {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    line-height: 1.25;
+}
+
+.branch-item-name {
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: #fff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.branch-item-phone {
+    font-size: 0.7rem;
+    color: #94a3b8;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    direction: ltr;
+}
+
+.branch-item-phone i {
+    font-size: 0.65rem;
+    color: #10b981;
+}
+
+.branch-item-check {
+    color: var(--primary);
+    font-size: 0.8rem;
+    flex-shrink: 0;
+}
+
+.branch-menu-empty {
+    padding: 12px;
+    text-align: center;
+    font-size: 0.78rem;
+    color: var(--text-muted);
+}
+
 .branch-mini-info {
     display: flex;
     justify-content: space-between;
@@ -2496,13 +2820,33 @@ img.acc-avatar-img {
     font-size: 0.72rem;
     color: var(--text-muted);
     margin-top: 6px;
-    padding-top: 4px;
+    padding-top: 5px;
     border-top: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.sidebar-branch-phone {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: #cbd5e1;
+    font-weight: 600;
+}
+
+.sidebar-branch-phone i {
+    color: var(--primary);
+    font-size: 0.72rem;
 }
 
 .branch-safe-quota {
     color: #10b981;
     font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.branch-safe-quota i {
+    font-size: 0.72rem;
 }
 
 .branch-label-tag {
