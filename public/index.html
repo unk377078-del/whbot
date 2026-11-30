@@ -37,6 +37,7 @@
     <link rel="stylesheet" href="/css/system.css">
     <link rel="stylesheet" href="/css/insights.css">
     <link rel="stylesheet" href="/css/license.css">
+    <link rel="stylesheet" href="/css/developer.css">
 </head>
 <body>
     <a href="#mainContent" class="skip-link">تخطي إلى المحتوى الرئيسي</a>
@@ -183,6 +184,10 @@
                     <i class="fa-solid fa-server"></i>
                     <span>النظام والنسخ الاحتياطي</span>
                     <span class="badge-count" id="navSystemAlerts" title="تنبيهات تحتاج انتباهك">0</span>
+                </a>
+                <a href="#developer" class="nav-item" data-tab="developer">
+                    <i class="fa-solid fa-user-shield"></i>
+                    <span>لوحة المطوّر (العملاء والأكواد)</span>
                 </a>
             </nav>
 
@@ -1764,6 +1769,138 @@ I am a business merchant in Egypt using this phone number for daily commercial c
                     </ul>
                 </div>
             </section>
+
+            <section id="tab-developer" class="tab-pane">
+                <div class="card mb-4" id="devLockCard">
+                    <div class="card-header">
+                        <h2 class="card-title"><i class="fa-solid fa-user-shield"></i> لوحة المطوّر</h2>
+                        <p class="card-subtitle">دخول محمي بكلمة مرور الإدارة: كل عميل (كود تفعيل)، باقته، صلاحيته، الأجهزة التي يعمل عليها، وعدد أرقام الواتساب المستخدمة.</p>
+                    </div>
+                    <form id="devLoginForm" class="dev-login-form">
+                        <div class="form-group">
+                            <label for="devPinInput">كلمة مرور الإدارة</label>
+                            <input type="password" id="devPinInput" class="form-input" autocomplete="current-password" placeholder="••••">
+                            <small class="form-hint">أول مرة؟ اكتب كلمة مرور جديدة (4 أحرف على الأقل) وهتُحفظ ككلمة مرور المطوّر.</small>
+                        </div>
+                        <button type="submit" class="btn btn-primary" id="devLoginBtn">
+                            <i class="fa-solid fa-right-to-bracket"></i> دخول اللوحة
+                        </button>
+                        <p class="system-result" id="devLockMessage" role="status" aria-live="polite"></p>
+                    </form>
+                </div>
+
+                <div id="devPanel" hidden>
+                    <div class="card mb-4">
+                        <div class="card-header flex-between">
+                            <div>
+                                <h2 class="card-title">ملخص العملاء والأكواد</h2>
+                                <p class="card-subtitle" id="devLastSync">—</p>
+                            </div>
+                            <div class="system-actions">
+                                <button type="button" class="btn btn-sm btn-secondary" onclick="loadDeveloperDashboard(true)">
+                                    <i class="fa-solid fa-rotate"></i> تحديث
+                                </button>
+                                <button type="button" class="btn btn-sm btn-outline" onclick="devLogout()">
+                                    <i class="fa-solid fa-right-from-bracket"></i> خروج
+                                </button>
+                            </div>
+                        </div>
+                        <div class="stats-grid">
+                            <div class="stat-card">
+                                <div class="stat-icon icon-blue"><i class="fa-solid fa-users"></i></div>
+                                <div class="stat-info"><span class="stat-label">إجمالي العملاء</span><h3 class="stat-value" id="devStatClients">--</h3></div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-icon icon-emerald"><i class="fa-solid fa-circle-check"></i></div>
+                                <div class="stat-info"><span class="stat-label">أكواد نشطة</span><h3 class="stat-value" id="devStatActive">--</h3></div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-icon icon-orange"><i class="fa-solid fa-hourglass-end"></i></div>
+                                <div class="stat-info"><span class="stat-label">قرب الانتهاء (5 أيام)</span><h3 class="stat-value" id="devStatExpiring">--</h3></div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-icon icon-orange"><i class="fa-solid fa-circle-xmark"></i></div>
+                                <div class="stat-info"><span class="stat-label">أكواد منتهية أو ملغية</span><h3 class="stat-value" id="devStatExpired">--</h3></div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-icon icon-purple"><i class="fa-solid fa-laptop"></i></div>
+                                <div class="stat-info"><span class="stat-label">الأجهزة المسجلة</span><h3 class="stat-value" id="devStatDevices">--</h3></div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-icon icon-cyan"><i class="fa-solid fa-sim-card"></i></div>
+                                <div class="stat-info"><span class="stat-label">أرقام مستخدمة / مسموحة</span><h3 class="stat-value" id="devStatNumbers">--</h3></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card mb-4">
+                        <div class="card-header flex-between">
+                            <div>
+                                <h2 class="card-title">إصدار البرنامج والتحديثات</h2>
+                                <p class="card-subtitle">الإصدار الحالي: <strong id="devVersionNow">--</strong> — البرنامج يتحقق من GitHub تلقائياً عند التشغيل وكل 6 ساعات.</p>
+                            </div>
+                            <button type="button" class="btn btn-sm btn-secondary" id="devUpdateBtn" onclick="devCheckUpdates()">
+                                <i class="fa-solid fa-cloud-arrow-down"></i> تحقق الآن
+                            </button>
+                        </div>
+                        <p class="system-result" id="devUpdateState" role="status" aria-live="polite">—</p>
+                    </div>
+
+                    <div class="card mb-4">
+                        <div class="card-header">
+                            <h2 class="card-title">العملاء على هذا الجهاز</h2>
+                            <p class="card-subtitle">أكواد التفعيل الموجودة في قاعدة بيانات هذا التثبيت مع صلاحية كل كود والأجهزة والأرقام المستخدمة عليه.</p>
+                        </div>
+                        <div class="table-wrap">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>الكود</th>
+                                        <th>الباقة</th>
+                                        <th>الحالة</th>
+                                        <th>ينتهي في</th>
+                                        <th>المتبقي</th>
+                                        <th>الأرقام</th>
+                                        <th>الأجهزة</th>
+                                        <th>آخر ظهور</th>
+                                        <th>إجراء</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="devClientsBody">
+                                    <tr><td colspan="9" class="empty-cell">جارٍ التحميل…</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="card mb-4" id="devCentralCard" hidden>
+                        <div class="card-header">
+                            <h2 class="card-title">العملاء المركزيون (خدمة التراخيص)</h2>
+                            <p class="card-subtitle" id="devCentralNote">—</p>
+                        </div>
+                        <div class="table-wrap">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>الكود</th>
+                                        <th>الباقة</th>
+                                        <th>الحالة</th>
+                                        <th>ينتهي في</th>
+                                        <th>المتبقي</th>
+                                        <th>الأرقام</th>
+                                        <th>الأجهزة</th>
+                                        <th>آخر ظهور</th>
+                                        <th>إجراء</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="devCentralBody">
+                                    <tr><td colspan="9" class="empty-cell">—</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </section>
         </main>
     </div>
 
@@ -2382,6 +2519,7 @@ I am a business merchant in Egypt using this phone number for daily commercial c
     <script src="/js/ui.js"></script>
     <script src="/js/system.js"></script>
     <script src="/js/insights.js"></script>
+    <script src="/js/developer.js"></script>
     <script src="/js/license.js"></script>
 </body>
 </html>

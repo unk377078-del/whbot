@@ -1,6 +1,6 @@
 {
   "name": "whbot",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "WHBot Pro - إدارة حسابات وحملات الواتساب وتصنيف العملاء",
   "main": "desktop/main.js",
   "engines": {
@@ -10,6 +10,7 @@
     "start": "node src/server.js",
     "desktop": "electron .",
     "dist": "electron-builder --win",
+    "release": "electron-builder --win --publish always",
     "db:migrate": "node --env-file=.env scripts/db-migrate.mjs",
     "license": "node src/licenseAdmin.js",
     "test": "node --test \"test/*.test.js\"",
@@ -26,6 +27,13 @@
     "directories": {
       "output": "release"
     },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "unk377078-del",
+        "repo": "whbot"
+      }
+    ],
     "files": [
       "desktop/**/*",
       "src/**/*",

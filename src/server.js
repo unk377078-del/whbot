@@ -18,6 +18,8 @@ const system = require('./system');
 const insights = require('./insights');
 const chatHistory = require('./chatHistory');
 const aiBot = require('./aiBot');
+const developer = require('./developer');
+const updater = require('./updater');
 const { createRateLimiter } = require('./rateLimit');
 const PolymorphicEngine = require('./polymorphicEngine');
 
@@ -281,6 +283,40 @@ app.post('/api/license/admin/codes/:id/revoke', requireAdminToken, (req, res) =>
     }
 });
 
+// Developer dashboard: every client (code), its validity, devices and numbers.
+app.get('/api/license/admin/clients', requireAdminToken, async (req, res) => {
+    try {
+        const local = developer.getLocalClients();
+        const central = await developer.getCentralClients();
+        let update = null;
+        try {
+            update = await updater.checkForUpdates({ force: req.query.forceUpdate === '1' });
+        } catch (err) {
+            update = { current: updater.getCurrentVersion(), status: 'error', message: err.message };
+        }
+        res.setHeader('Cache-Control', 'no-store');
+        res.json({ success: true, local, central, update });
+    } catch (err) {
+        res.status(500).json({ success: false, error: err.message });
+    }
+});
+
+// App version and update availability. Reachable without an active license so
+// an expired install can still receive the fixed build.
+app.get('/api/app/update', async (req, res) => {
+    try {
+        const update = await updater.checkForUpdates({ force: req.query.force === '1' });
+        res.setHeader('Cache-Control', 'no-store');
+        res.json({ success: true, update });
+    } catch (err) {
+        res.status(502).json({
+            success: false,
+            error: err.message,
+            current: updater.getCurrentVersion()
+        });
+    }
+});
+
 // ================= SYSTEM / BACKUP API =================
 // Available even when the license is inactive: backups and health checks are
 // exactly what an expired install needs.
@@ -336,6 +372,7 @@ app.put('/api/system/settings', (req, res) => {
 // Enforce active license on all CRM API routes
 app.use('/api', (req, res, next) => {
     if (req.path.startsWith('/license')) return next();
+    if (req.path === '/app/update') return next();
     const lic = licensing.getLicenseStatus();
     if (!lic.active) {
         return res.status(403).json({

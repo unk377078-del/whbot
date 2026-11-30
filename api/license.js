@@ -243,6 +243,65 @@ async function handleAdmin(db, action, body) {
         return { imported: true, codeSuffix: code.slice(-4) };
     }
 
+    if (action === 'admin.clients') {
+        const snapshot = await codes.orderBy('createdAt', 'desc').limit(50).get();
+        const now = Date.now();
+        const clients = await Promise.all(snapshot.docs.map(async (doc) => {
+            const data = doc.data();
+            const devicesSnapshot = await doc.ref.collection('devices').orderBy('firstSeenAt', 'desc').limit(20).get();
+            const devices = devicesSnapshot.docs.map((device) => ({
+                machineId: device.id,
+                machineLabel: device.get('machineLabel') || '',
+                status: device.get('status'),
+                firstSeenAt: device.get('firstSeenAt') || null,
+                lastSeenAt: device.get('lastSeenAt') || null
+            }));
+            const expiresAt = Number(data.expiresAt || 0);
+            const msLeft = expiresAt ? Math.max(0, expiresAt - now) : 0;
+            const lastSeen = devices.reduce((latest, device) => {
+                const value = Number(device.lastSeenAt || 0);
+                return value > latest ? value : latest;
+            }, 0);
+            return {
+                id: doc.id,
+                codeSuffix: data.codeSuffix,
+                packageName: data.packageName,
+                status: data.status,
+                maxNumbers: data.maxNumbers,
+                maxDevices: data.maxDevices,
+                usedNumbers: Number(data.usedNumbers || 0),
+                durationDays: data.durationDays,
+                activatedAt: data.activatedAt ? new Date(Number(data.activatedAt)).toISOString() : null,
+                expiresAt: expiresAt ? new Date(expiresAt).toISOString() : null,
+                daysLeft: msLeft ? Math.ceil(msLeft / (24 * 60 * 60 * 1000)) : 0,
+                hoursLeft: msLeft ? Math.ceil(msLeft / (60 * 60 * 1000)) : 0,
+                deviceCount: devices.filter((device) => device.status === 'active').length,
+                devices,
+                lastSeenAt: lastSeen ? new Date(lastSeen).toISOString() : null,
+                createdAt: data.createdAt || null
+            };
+        }));
+
+        const stats = {
+            clients: clients.filter((client) => client.status !== 'unused').length,
+            totalCodes: clients.length,
+            active: clients.filter((client) => client.status === 'active').length,
+            expired: clients.filter((client) => client.status === 'expired').length,
+            revoked: clients.filter((client) => client.status === 'revoked').length,
+            unused: clients.filter((client) => client.status === 'unused').length,
+            devices: clients.reduce((sum, client) => sum + client.deviceCount, 0),
+            numbersAllowed: clients
+                .filter((client) => client.status === 'active')
+                .reduce((sum, client) => sum + Number(client.maxNumbers || 0), 0),
+            numbersUsed: clients
+                .filter((client) => client.status === 'active')
+                .reduce((sum, client) => sum + Number(client.usedNumbers || 0), 0),
+            expiringSoon: clients.filter((client) => client.status === 'active' && client.daysLeft <= 5).length
+        };
+
+        return { clients, stats };
+    }
+
     if (action === 'admin.codes') {
         const snapshot = await codes.orderBy('createdAt', 'desc').limit(100).get();
         return {

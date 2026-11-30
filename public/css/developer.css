@@ -1,0 +1,31 @@
+/* ==========================================================================
+   WHBot Pro — Developer dashboard
+   ========================================================================== */
+
+.dev-login-form {
+    max-width: 420px;
+}
+
+.dev-devices summary {
+    cursor: pointer;
+    font-weight: 600;
+    color: var(--color-accent);
+}
+
+.dev-device-line {
+    margin-top: 4px;
+    font-size: 0.78rem;
+    color: var(--color-muted);
+    white-space: nowrap;
+}
+
+.dev-device-line code {
+    font-size: 0.75rem;
+    color: var(--color-ink-2);
+}
+
+.dev-link {
+    color: var(--color-accent);
+    font-weight: 600;
+    text-decoration: underline;
+}

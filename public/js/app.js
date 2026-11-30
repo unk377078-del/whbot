@@ -809,7 +809,8 @@ function switchTab(tabId) {
         conversations: { title: 'المحادثات المحفوظة', sub: 'كل المحادثات اللي اتخزن نصها من واتساب مع صنفها وعدد رسائلها' },
         quicksend: { title: 'إرسال رسالة تجريبية مباشرة', sub: 'اختبار الاتصال بأي رقم مباشرة للتأكد من جاهزية النظام' },
         guide: { title: 'دليل العمل والتشغيل الآمن ومكافحة الحظر', sub: 'التعليمات والمعايير الدقيقة لعدد الرسائل، التوقيت، الفواصل، واستراتيجيات حماية الأرقام' },
-        system: { title: 'النظام والنسخ الاحتياطي', sub: 'حالة قاعدة البيانات والملفات المرفوعة، النسخ الاحتياطية اليومية، وصيانة السجلات' }
+        system: { title: 'النظام والنسخ الاحتياطي', sub: 'حالة قاعدة البيانات والملفات المرفوعة، النسخ الاحتياطية اليومية، وصيانة السجلات' },
+        developer: { title: 'لوحة المطوّر', sub: 'كل عميل وكود تفعيل وصلاحيته والأجهزة والأرقام المستخدمة عليه' }
     };
 
     const h = headers[tabId] || { title: 'WHBot Pro', sub: '' };
@@ -829,6 +830,7 @@ function switchTab(tabId) {
     if (tabId === 'logs') loadLogs();
     if (tabId === 'guide') runSafetyCalculator();
     if (tabId === 'system' && typeof loadSystemStatus === 'function') loadSystemStatus(false);
+    if (tabId === 'developer' && typeof loadDeveloperDashboard === 'function') loadDeveloperDashboard(false);
 }
 
 function refreshCurrentTab() {

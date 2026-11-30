@@ -102,6 +102,14 @@ function getMachineFingerprint() {
     return crypto.createHash('sha256').update(raw).digest('hex').slice(0, 16);
 }
 
+function getMachineLabel() {
+    try {
+        return os.hostname().slice(0, 100);
+    } catch (err) {
+        return '';
+    }
+}
+
 function logEvent(code, eventType, details = '') {
     db.prepare(`
         INSERT INTO license_events (code, event_type, details)
@@ -278,14 +286,22 @@ function getLocalLicenseStatus(nowMs = Date.now()) {
     if (activeRow) {
         if (activeRow.machine_id) {
             db.prepare(`
-                INSERT INTO activation_code_devices (code_id, machine_id, last_seen_at)
-                VALUES (?, ?, CURRENT_TIMESTAMP)
-                ON CONFLICT(code_id, machine_id) DO UPDATE SET last_seen_at = CURRENT_TIMESTAMP
-            `).run(activeRow.id, activeRow.machine_id);
+                INSERT INTO activation_code_devices (code_id, machine_id, machine_label, last_seen_at)
+                VALUES (?, ?, ?, CURRENT_TIMESTAMP)
+                ON CONFLICT(code_id, machine_id) DO UPDATE SET
+                    last_seen_at = CURRENT_TIMESTAMP,
+                    machine_label = excluded.machine_label
+            `).run(activeRow.id, activeRow.machine_id, getMachineLabel());
         }
     }
 
     const usedNumbers = db.prepare('SELECT COUNT(*) as count FROM accounts').get().count;
+    if (activeRow) {
+        // Snapshot of how many WhatsApp numbers this client uses, so the
+        // developer dashboard still shows it after the code expires.
+        db.prepare('UPDATE activation_codes SET used_numbers = ? WHERE id = ?')
+            .run(usedNumbers, activeRow.id);
+    }
     const adminConfigured = isAdminConfigured();
     const registeredDevices = activeRow
         ? db.prepare('SELECT COUNT(*) as count FROM activation_code_devices WHERE code_id = ?').get(activeRow.id).count
@@ -809,5 +825,6 @@ module.exports = {
     assertLicenseActive,
     assertCanAddAccount,
     assertCanConnectAccount,
-    getMachineFingerprint
+    getMachineFingerprint,
+    getMachineLabel
 };

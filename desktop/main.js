@@ -15,6 +15,7 @@ const fs = require('fs');
 const APP_ROOT = path.join(__dirname, '..');
 const SERVER_ENTRY = path.join(APP_ROOT, 'src', 'server.js');
 const WINDOW_TITLE = 'WHBot Pro';
+const UPDATE_CHECK_INTERVAL = 6 * 60 * 60 * 1000;
 
 // One stable per-user folder for the database, sessions and uploads, no matter
 // whether the app runs from source or from the installed build.
@@ -24,6 +25,9 @@ let mainWindow = null;
 let serverProcess = null;
 let serverPort = 0;
 let logFile = '';
+let updateTimer = null;
+let updatePromptOpen = false;
+let installingUpdate = false;
 
 function pickFreePort() {
     return new Promise((resolve, reject) => {
@@ -173,6 +177,141 @@ function createWindow(url) {
     mainWindow.loadURL(url);
 }
 
+// ================= AUTOMATIC UPDATES =================
+function fetchUpdateStatus(port) {
+    return new Promise((resolve, reject) => {
+        const request = http.get(
+            { host: '127.0.0.1', port, path: '/api/app/update', timeout: 15000 },
+            (res) => {
+                let body = '';
+                res.setEncoding('utf8');
+                res.on('data', (chunk) => { body += chunk; });
+                res.on('end', () => {
+                    try {
+                        const payload = JSON.parse(body);
+                        resolve(payload && payload.success ? payload.update : null);
+                    } catch (err) {
+                        reject(err);
+                    }
+                });
+            }
+        );
+        request.on('timeout', () => request.destroy(new Error('انتهت مهلة فحص التحديثات.')));
+        request.on('error', reject);
+    });
+}
+
+function downloadFile(url, destination, redirects = 0) {
+    return new Promise((resolve, reject) => {
+        if (redirects > 5) return reject(new Error('روابط التنزيل كثيرة التحويل.'));
+        const client = url.startsWith('http:') ? require('http') : require('https');
+        const request = client.get(url, {
+            headers: { 'User-Agent': 'WHBot-Pro' },
+            timeout: 60000
+        }, (res) => {
+            if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+                res.resume();
+                downloadFile(new URL(res.headers.location, url).toString(), destination, redirects + 1)
+                    .then(resolve, reject);
+                return;
+            }
+            if (res.statusCode !== 200) {
+                res.resume();
+                reject(new Error(`تعذر تنزيل التحديث (${res.statusCode}).`));
+                return;
+            }
+            const file = fs.createWriteStream(destination);
+            res.pipe(file);
+            file.on('finish', () => file.close(() => resolve(destination)));
+            file.on('error', reject);
+        });
+        request.on('timeout', () => request.destroy(new Error('انتهت مهلة تنزيل التحديث.')));
+        request.on('error', reject);
+    });
+}
+
+async function applyUpdate(update) {
+    const target = path.join(app.getPath('temp'), `WHBotPro-${update.latest || 'update'}.exe`);
+    try {
+        await downloadFile(update.downloadUrl, target);
+    } catch (err) {
+        dialog.showErrorBox('تعذر تنزيل التحديث', `${err.message}\n\nيمكنك تنزيله يدوياً من:\n${update.url}`);
+        return;
+    }
+
+    installingUpdate = true;
+    dialog.showMessageBox({
+        type: 'info',
+        buttons: ['متابعة'],
+        title: 'تثبيت التحديث',
+        message: `تم تنزيل الإصدار v${update.latest}.`,
+        detail: 'سيتوقف البرنامج الآن لإكمال التثبيت، ثم يمكنك فتحه من جديد بأحدث نسخة.'
+    }).finally(() => {
+        try {
+            spawn(target, ['/S'], { detached: true, windowsHide: true, stdio: 'ignore' }).unref();
+        } catch (err) {
+            shell.openExternal(update.url);
+        }
+        app.isQuitting = true;
+        stopServer();
+        app.quit();
+    });
+}
+
+async function checkForUpdates(showResult) {
+    if (!serverPort || installingUpdate) return;
+    try {
+        const update = await fetchUpdateStatus(serverPort);
+        if (!update) return;
+
+        if (!update.updateAvailable) {
+            if (showResult) {
+                dialog.showMessageBox({
+                    type: 'info',
+                    buttons: ['حسناً'],
+                    title: 'التحديثات',
+                    message: `أنت على أحدث إصدار (v${update.current}).`,
+                    detail: update.status === 'no_release'
+                        ? 'لم يُنشر أي إصدار على GitHub بعد.'
+                        : `آخر إصدار متاح: v${update.latest || update.current}.`
+                });
+            }
+            return;
+        }
+
+        if (updatePromptOpen) return;
+        updatePromptOpen = true;
+        const { response } = await dialog.showMessageBox(mainWindow, {
+            type: 'info',
+            buttons: ['تحديث الآن', 'لاحقاً'],
+            defaultId: 0,
+            cancelId: 1,
+            title: 'تحديث جديد متاح',
+            message: `يتوفر إصدار جديد من WHBot Pro (v${update.latest}).`,
+            detail: `نسختك الحالية v${update.current}. سيتم تنزيل المثبّت وتشغيله تلقائياً، ثم يغلق البرنامج لإكمال التحديث.`
+        });
+        updatePromptOpen = false;
+
+        if (response !== 0) return;
+        if (!update.downloadUrl) {
+            shell.openExternal(update.url);
+            return;
+        }
+        await applyUpdate(update);
+    } catch (err) {
+        console.error('[Update]', err.message);
+        if (showResult) {
+            dialog.showErrorBox('تعذر التحقق من التحديثات', err.message);
+        }
+    }
+}
+
+function scheduleUpdateChecks() {
+    setTimeout(() => checkForUpdates(false), 8000);
+    if (updateTimer) clearInterval(updateTimer);
+    updateTimer = setInterval(() => checkForUpdates(false), UPDATE_CHECK_INTERVAL);
+}
+
 async function boot() {
     Menu.setApplicationMenu(null);
 
@@ -186,6 +325,7 @@ async function boot() {
         console.log(`[Desktop] Server ready on http://127.0.0.1:${serverPort} (data: ${dataDir})`);
         createWindow(`http://127.0.0.1:${serverPort}/`);
         if (!splash.isDestroyed()) splash.destroy();
+        scheduleUpdateChecks();
     } catch (err) {
         if (!splash.isDestroyed()) splash.destroy();
         dialog.showErrorBox(
