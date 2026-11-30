@@ -1,0 +1,155 @@
+:root {
+  color-scheme: light;
+
+  /* ---- Spacing & type scale --------------------------------------------- */
+  --space-3xs: 2px; --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px; --space-xl: 40px; --space-2xl: 64px; --space-3xl: 96px; --space-4xl: 144px;
+  --text-xs: 0.72rem; --text-sm: 0.82rem; --text-md: 0.94rem; --text-lg: 1.15rem; --text-xl: 1.38rem; --text-2xl: 1.68rem; --text-3xl: 2.02rem;
+  --text-display-s: 1.38rem; --text-display: 1.68rem; --text-section: 1.15rem; --text-title: 0.96rem; --text-lead: 0.94rem;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1); --ease-in: cubic-bezier(0.7, 0, 0.84, 0); --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-micro: 120ms; --dur-short: 200ms; --dur-long: 380ms;
+
+  /* ---- Paper & Pine core ------------------------------------------------
+     A warm, printed-matter ground. Recessed surfaces are darker than the
+     page; raised surfaces are warmer whites. No cool greys anywhere.       */
+  --color-paper: #f4f1e9;
+  --color-paper-0: #ece6da;
+  --color-paper-2: #fcfbf6;
+  --color-paper-3: #f2ede3;
+  --color-ink: #1f1e1a;
+  --color-ink-2: #46443c;
+  --color-muted: #6b665c;
+  --color-rule: #ded7c8;
+  --color-rule-strong: #c3baa8;
+  --color-light: #ffffff;
+  --color-shade: #1f1e1a;
+
+  /* ---- Signals: one anchor hue (pine) plus a clay secondary ------------- */
+  --color-accent: #1e4c3c;
+  --color-accent-ink: #f7f6ef;
+  --color-accent-hi: #163b2f;
+  --color-accent-deep: #102b22;
+  --color-accent-soft: #e2ebe4;
+  --color-focus: #2f7a5c;
+  --color-accent-2: #8a5a22;
+  --color-accent-2-ink: #fdf9f1;
+  --color-dusk: #8c5b4e;
+  --color-success: #1f6b47;
+  --color-success-ink: #f6f8f2;
+  --color-error: #a33636;
+  --color-error-ink: #fdf8f5;
+  --color-warning: #96620f;
+  --color-warning-ink: #fdf9ee;
+
+  /* ---- Derived tints (all mixed from tokens, zero raw literals) --------- */
+  --tint-accent-soft: color-mix(in oklab, var(--color-accent) 10%, transparent);
+  --tint-accent-border: color-mix(in oklab, var(--color-accent) 28%, transparent);
+  --tint-accent2-soft: color-mix(in oklab, var(--color-accent-2) 11%, transparent);
+  --tint-accent2-border: color-mix(in oklab, var(--color-accent-2) 30%, transparent);
+  --tint-success-soft: color-mix(in oklab, var(--color-success) 11%, transparent);
+  --tint-success-border: color-mix(in oklab, var(--color-success) 30%, transparent);
+  --tint-error-soft: color-mix(in oklab, var(--color-error) 10%, transparent);
+  --tint-error-border: color-mix(in oklab, var(--color-error) 28%, transparent);
+  --tint-hover: color-mix(in oklab, var(--color-ink) 6%, transparent);
+  --tint-subtle: color-mix(in oklab, var(--color-ink) 3%, transparent);
+  --tint-backdrop: color-mix(in oklab, var(--color-shade) 58%, transparent);
+
+  /* ---- Well / Day (kept for compatibility with older component rules) --- */
+  --color-day-ink: #1f1e1a;
+  --color-day-muted: #5a564d;
+  --color-fog: #f4f1e9;
+  --color-well: #ece6da;
+  --color-well-2: #e3dccd;
+  --color-well-ink: #1f1e1a;
+  --color-well-muted: #6b6659;
+  --color-well-rule: #d7cfbe;
+  --color-card: #fcfbf6;
+
+  /* ---- Surfaces: flat paper, not glass ---------------------------------- */
+  --glass: #fcfbf6;
+  --glass-blur: 0px;
+  --glass-hi: 0 0 0 1px transparent;
+  --shadow-card: 0 1px 1px color-mix(in oklab, var(--color-shade) 5%, transparent),
+                 0 2px 10px -6px color-mix(in oklab, var(--color-shade) 18%, transparent);
+  --shadow-pop: 0 12px 32px -12px color-mix(in oklab, var(--color-shade) 34%, transparent),
+                0 2px 6px -2px color-mix(in oklab, var(--color-shade) 12%, transparent);
+
+  /* ---- Typography ------------------------------------------------------- */
+  --font-display: "Cairo", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+  --font-body: "Cairo", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+  --tracking-display: -0.006em;
+  --display-weight: 600;
+
+  /* ---- Layout & geometry ------------------------------------------------ */
+  --container: 1480px;
+  --gutter: 24px;
+  --gap-columns: 20px;
+  --section-gap-s: 32px;
+  --section-gap: 56px;
+  --section-gap-l: 88px;
+  --sidebar-width: 264px;
+  --radius-card: 10px;
+  --radius-inner: 7px;
+  --radius-sm: 5px;
+  --radius-pill: 999px;
+  --rule-hair: 1px;
+
+  /* ---- Z-index layers --------------------------------------------------- */
+  --z-base: 1;
+  --z-raised: 10;
+  --z-dropdown: 100;
+  --z-sticky: 200;
+  --z-sticky-nav: 300;
+  --z-modal: 400;
+  --z-toast: 500;
+  --z-tooltip: 600;
+}
+
+/* ==========================================================================
+   Dark theme — same paper-and-ink idea after sunset: warm charcoal ground,
+   bone ink, pine lightened just enough to stay readable on dark surfaces.
+   ========================================================================== */
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --color-paper: #17150f;
+  --color-paper-0: #100f0a;
+  --color-paper-2: #1f1c15;
+  --color-paper-3: #27231b;
+  --color-ink: #f2ede1;
+  --color-ink-2: #d2cbba;
+  --color-muted: #9c9585;
+  --color-rule: #332f26;
+  --color-rule-strong: #4a4437;
+  --color-light: #ffffff;
+  --color-shade: #050502;
+
+  --color-accent: #6fb392;
+  --color-accent-ink: #10231a;
+  --color-accent-hi: #83c4a4;
+  --color-accent-deep: #3d7a60;
+  --color-accent-soft: #1b2a22;
+  --color-focus: #7cc6a5;
+  --color-accent-2: #d8a768;
+  --color-accent-2-ink: #241a0d;
+  --color-dusk: #c98b7a;
+  --color-success: #67b98a;
+  --color-success-ink: #10231a;
+  --color-error: #e07a72;
+  --color-error-ink: #2a100e;
+  --color-warning: #d9a45c;
+  --color-warning-ink: #241a0d;
+
+  --color-day-ink: #f2ede1;
+  --color-day-muted: #b9b1a1;
+  --color-fog: #17150f;
+  --color-well: #100f0a;
+  --color-well-2: #1b1811;
+  --color-well-ink: #f2ede1;
+  --color-well-muted: #a49d8d;
+  --color-well-rule: #332f26;
+  --color-card: #1f1c15;
+
+  --glass: #1f1c15;
+  --shadow-card: 0 1px 1px rgba(0, 0, 0, 0.4), 0 2px 12px -6px rgba(0, 0, 0, 0.6);
+  --shadow-pop: 0 14px 36px -12px rgba(0, 0, 0, 0.7), 0 2px 8px -2px rgba(0, 0, 0, 0.5);
+}

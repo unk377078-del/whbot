@@ -1,5 +1,4 @@
-// Polymorphic Message Engine - Anti-Ban Multi-Layer Message & Media Mutator
-// Generates unique visual formatting, phrasing, synonyms, bullet styles, and hashes for every single message.
+// Message variation helpers for Spintax, phrasing, and layout.
 
 const SYNONYMS = [
     // عروض وتخفيضات
@@ -116,8 +115,6 @@ const BULLET_SETS = [
     ['•', '•']
 ];
 
-const ZERO_WIDTH_CHARS = ['\u200B', '\u200C', '\u200D', '\uFEFF'];
-
 class PolymorphicEngine {
     // 1. Spintax resolution {option1|option2}
     static resolveSpintax(text) {
@@ -207,29 +204,7 @@ class PolymorphicEngine {
         return (opening + text + closing).trim();
     }
 
-    // 5. Invisible Zero-Width Salt
-    static injectInvisibleSalt(text) {
-        if (!text) return text;
-        const words = text.split(' ');
-        if (words.length <= 1) {
-            return text + ZERO_WIDTH_CHARS[Math.floor(Math.random() * ZERO_WIDTH_CHARS.length)];
-        }
-
-        const mutated = words.map((w, idx) => {
-            if (idx > 0 && Math.random() < 0.40) {
-                const char = ZERO_WIDTH_CHARS[Math.floor(Math.random() * ZERO_WIDTH_CHARS.length)];
-                return char + w;
-            }
-            return w;
-        });
-
-        const tailSalt = ZERO_WIDTH_CHARS[Math.floor(Math.random() * ZERO_WIDTH_CHARS.length)] +
-                         ZERO_WIDTH_CHARS[Math.floor(Math.random() * ZERO_WIDTH_CHARS.length)];
-
-        return mutated.join(' ') + tailSalt;
-    }
-
-    // 6. Complete Polymorphic Transform Pipeline for Message
+    // 5. Complete Message Transform Pipeline
     static transform(rawText, contact = {}, options = {}) {
         if (!rawText) return '';
 
@@ -270,13 +245,10 @@ class PolymorphicEngine {
             processed = this.frameLayout(processed, contact, options);
         }
 
-        // Step 5: Invisible Zero-Width Salt
-        processed = this.injectInvisibleSalt(processed);
-
         return processed;
     }
 
-    // 7. Mutate Image/Media Buffer to guarantee unique SHA-256 hash per send
+    // 6. Mutate Image/Media Buffer to guarantee unique SHA-256 hash per send
     static mutateMediaBuffer(buffer) {
         if (!buffer || !Buffer.isBuffer(buffer)) return buffer;
         const salt = Buffer.from(`\n#WHBOT_IMG_SALT_${Date.now()}_${Math.random()}`);

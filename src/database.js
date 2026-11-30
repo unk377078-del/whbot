@@ -1,8 +1,9 @@
 const { DatabaseSync } = require('node:sqlite');
 const path = require('path');
 const fs = require('fs');
+const { pool } = require('./postgres');
 
-const dataDir = path.join(__dirname, '..', 'data');
+const dataDir = require('./dataDir');
 if (!fs.existsSync(dataDir)) {
     fs.mkdirSync(dataDir, { recursive: true });
 }
@@ -163,6 +164,8 @@ try { db.exec('ALTER TABLE campaigns ADD COLUMN is_rotation INTEGER DEFAULT 0;')
 try { db.exec('ALTER TABLE campaigns ADD COLUMN rotation_accounts TEXT DEFAULT "";'); } catch (e) {}
 try { db.exec('ALTER TABLE contacts ADD COLUMN messages_sent_count INTEGER DEFAULT 0;'); } catch (e) {}
 try { db.exec('ALTER TABLE contacts ADD COLUMN last_message_at TEXT DEFAULT NULL;'); } catch (e) {}
+try { db.exec('ALTER TABLE inbox_messages ADD COLUMN wa_message_id TEXT;'); } catch (e) {}
+try { db.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_inbox_wa_msg ON inbox_messages(account_id, wa_message_id) WHERE wa_message_id IS NOT NULL;"); } catch (e) {}
 try { db.exec('ALTER TABLE campaigns ADD COLUMN exclude_already_messaged INTEGER DEFAULT 0;'); } catch (e) {}
 try { db.exec('ALTER TABLE campaigns ADD COLUMN limit_type TEXT DEFAULT "all";'); } catch (e) {}
 try { db.exec('ALTER TABLE campaigns ADD COLUMN limit_value INTEGER DEFAULT 0;'); } catch (e) {}
@@ -873,66 +876,96 @@ module.exports = {
         };
     },
 
-    // ================= AUTO REPLIES (CHATBOT) =================
-    getAutoReplies(accountId = 1) {
-        const accId = Number(accountId || 1);
-        return db.prepare(`
-            SELECT * FROM auto_replies 
-            WHERE account_id = ? 
+    // ================= AUTO REPLIES (CHATBOT) — Prisma Postgres =================
+    // Rules are stored in the auto_replies table (db/migrations/001_auto_replies.sql).
+    async getAutoReplies(accountId = 1) {
+        const result = await pool.query(`
+            SELECT id, account_id, title, keywords, reply_text, media_path, match_type, is_active, created_at
+            FROM auto_replies
+            WHERE account_id = $1
             ORDER BY id DESC
-        `).all(accId);
+        `, [Number(accountId || 1)]);
+        return result.rows;
     },
 
-    getAutoReplyById(id) {
-        return db.prepare('SELECT * FROM auto_replies WHERE id = ?').get(id);
+    async getAutoReplyById(id) {
+        const result = await pool.query(`
+            SELECT id, account_id, title, keywords, reply_text, media_path, match_type, is_active, created_at
+            FROM auto_replies
+            WHERE id = $1
+        `, [Number(id)]);
+        return result.rows[0] || null;
     },
 
-    getActiveAutoRepliesForAccount(accountId = 1) {
-        const accId = Number(accountId || 1);
-        return db.prepare(`
-            SELECT * FROM auto_replies 
-            WHERE account_id = ? AND is_active = 1
+    async getActiveAutoRepliesForAccount(accountId = 1) {
+        const result = await pool.query(`
+            SELECT id, account_id, title, keywords, reply_text, media_path, match_type, is_active, created_at
+            FROM auto_replies
+            WHERE account_id = $1 AND is_active = 1
             ORDER BY id ASC
-        `).all(accId);
+        `, [Number(accountId || 1)]);
+        return result.rows;
     },
 
-    createAutoReply({ account_id = 1, title, keywords, reply_text, media_path = null, match_type = 'contains', is_active = 1 }) {
-        const stmt = db.prepare(`
+    async createAutoReply({ account_id = 1, title, keywords, reply_text, media_path = null, match_type = 'contains', is_active = 1 }) {
+        const result = await pool.query(`
             INSERT INTO auto_replies (account_id, title, keywords, reply_text, media_path, match_type, is_active)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
-        `);
-        const res = stmt.run(Number(account_id || 1), title, keywords, reply_text, media_path || null, match_type || 'contains', is_active ? 1 : 0);
-        return Number(res.lastInsertRowid);
+            VALUES ($1, $2, $3, $4, $5, $6, $7)
+            RETURNING id
+        `, [
+            Number(account_id || 1),
+            title,
+            keywords,
+            reply_text,
+            media_path || null,
+            match_type || 'contains',
+            is_active ? 1 : 0
+        ]);
+        return result.rows[0].id;
     },
 
-    updateAutoReply(id, { title, keywords, reply_text, media_path = null, match_type = 'contains', is_active = 1 }) {
-        return db.prepare(`
-            UPDATE auto_replies 
-            SET title = ?, keywords = ?, reply_text = ?, media_path = ?, match_type = ?, is_active = ?
-            WHERE id = ?
-        `).run(title, keywords, reply_text, media_path !== undefined ? media_path : null, match_type || 'contains', is_active ? 1 : 0, id);
+    async updateAutoReply(id, { title, keywords, reply_text, media_path = null, match_type = 'contains', is_active = 1 }) {
+        await pool.query(`
+            UPDATE auto_replies
+            SET title = $1, keywords = $2, reply_text = $3, media_path = $4, match_type = $5, is_active = $6
+            WHERE id = $7
+        `, [
+            title,
+            keywords,
+            reply_text,
+            media_path !== undefined ? media_path : null,
+            match_type || 'contains',
+            is_active ? 1 : 0,
+            Number(id)
+        ]);
     },
 
-    toggleAutoReplyActive(id) {
-        return db.prepare(`
-            UPDATE auto_replies 
-            SET is_active = CASE WHEN is_active = 1 THEN 0 ELSE 1 END 
-            WHERE id = ?
-        `).run(id);
+    async toggleAutoReplyActive(id) {
+        await pool.query(`
+            UPDATE auto_replies
+            SET is_active = CASE WHEN is_active = 1 THEN 0 ELSE 1 END
+            WHERE id = $1
+        `, [Number(id)]);
     },
 
-    deleteAutoReply(id) {
-        return db.prepare('DELETE FROM auto_replies WHERE id = ?').run(id);
+    async deleteAutoReply(id) {
+        await pool.query('DELETE FROM auto_replies WHERE id = $1', [Number(id)]);
     },
 
     // ================= LIVE INBOX & MESSAGES =================
-    saveInboxMessage({ account_id, jid, phone, sender_name = '', message_text = '', media_path = null, from_me = 0, timestamp = null, is_read = 0 }) {
+    saveInboxMessage({ account_id, jid, phone, sender_name = '', message_text = '', media_path = null, from_me = 0, timestamp = null, is_read = 0, wa_message_id = null }) {
         const ts = timestamp || Date.now();
         const stmt = db.prepare(`
-            INSERT INTO inbox_messages (account_id, jid, phone, sender_name, message_text, media_path, from_me, timestamp, is_read)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT OR IGNORE INTO inbox_messages (account_id, jid, phone, sender_name, message_text, media_path, from_me, timestamp, is_read, wa_message_id)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `);
-        const res = stmt.run(Number(account_id), jid, phone, sender_name, message_text, media_path || null, from_me ? 1 : 0, ts, is_read ? 1 : 0);
+        const res = stmt.run(Number(account_id), jid, phone, sender_name, message_text, media_path || null, from_me ? 1 : 0, ts, is_read ? 1 : 0, wa_message_id || null);
+        if (!Number(res.changes) && wa_message_id) {
+            const dup = db.prepare('SELECT id FROM inbox_messages WHERE account_id = ? AND wa_message_id = ?').get(Number(account_id), wa_message_id);
+            if (dup) {
+                return { id: Number(dup.id), account_id: Number(account_id), jid, phone, sender_name, message_text, media_path, from_me: from_me ? 1 : 0, timestamp: ts, is_read: is_read ? 1 : 0, duplicate: true };
+            }
+        }
         return {
             id: Number(res.lastInsertRowid),
             account_id: Number(account_id),
@@ -990,6 +1023,62 @@ module.exports = {
             SET is_read = 1 
             WHERE account_id = ? AND jid = ? AND is_read = 0
         `).run(accId, jid);
+    },
+
+    // ================= SETTINGS =================
+    getSetting(key, fallback = null) {
+        const row = db.prepare('SELECT value FROM settings WHERE key = ?').get(String(key));
+        return row ? row.value : fallback;
+    },
+
+    setSetting(key, value) {
+        db.prepare(`
+            INSERT INTO settings (key, value) VALUES (?, ?)
+            ON CONFLICT(key) DO UPDATE SET value = excluded.value
+        `).run(String(key), String(value));
+        return true;
+    },
+
+    // ================= SYSTEM / MAINTENANCE =================
+    getTableCounts() {
+        const one = (sql) => db.prepare(sql).get().c;
+        return {
+            accounts: one('SELECT COUNT(*) as c FROM accounts'),
+            contacts: one('SELECT COUNT(*) as c FROM contacts'),
+            groups: one('SELECT COUNT(*) as c FROM contacts WHERE is_group = 1'),
+            campaigns: one('SELECT COUNT(*) as c FROM campaigns'),
+            logs: one('SELECT COUNT(*) as c FROM campaign_logs'),
+            inbox: one('SELECT COUNT(*) as c FROM inbox_messages'),
+            sequences: one('SELECT COUNT(*) as c FROM sequences')
+        };
+    },
+
+    deleteLogsOlderThan(days) {
+        const safeDays = Math.max(1, Number(days) || 90);
+        const res = db.prepare(`
+            DELETE FROM campaign_logs
+            WHERE sent_at IS NOT NULL
+              AND datetime(sent_at) < datetime('now', 'localtime', ?)
+        `).run(`-${safeDays} days`);
+        return Number(res.changes || 0);
+    },
+
+    getReferencedMediaPaths() {
+        const rows = db.prepare(`
+            SELECT media_path FROM campaigns WHERE media_path IS NOT NULL AND media_path <> ''
+            UNION SELECT media_path FROM sequence_messages WHERE media_path IS NOT NULL AND media_path <> ''
+            UNION SELECT media_path FROM campaign_logs WHERE media_path IS NOT NULL AND media_path <> ''
+            UNION SELECT media_path FROM auto_replies WHERE media_path IS NOT NULL AND media_path <> ''
+            UNION SELECT media_path FROM inbox_messages WHERE media_path IS NOT NULL AND media_path <> ''
+        `).all();
+        return rows.map(r => String(r.media_path));
+    },
+
+    getInterruptedCampaigns() {
+        return db.prepare(`
+            SELECT id, title, account_id, total_targets, sent_count, scheduled_at, created_at
+            FROM campaigns WHERE status = 'running' ORDER BY id ASC
+        `).all();
     },
 
     // ================= CAMPAIGN REMINDERS & ALERTS =================

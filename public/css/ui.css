@@ -1,0 +1,436 @@
+/* ==========================================================================
+   WHBot — interface utilities
+   Theme + density controls, guide accordion, emoji picker, connection strip,
+   and the printable report layout. Loaded after paper.css.
+   ========================================================================== */
+
+/* -- Topbar preferences group -------------------------------------------- */
+.topbar-settings {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: 2px;
+    border: 1px solid var(--color-rule);
+    border-radius: var(--radius-sm);
+    background: var(--color-paper-2);
+}
+
+.topbar-settings .pref-btn {
+    width: 30px;
+    height: 30px;
+    display: grid;
+    place-items: center;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--color-muted);
+    font-size: var(--text-sm);
+    cursor: pointer;
+    transition: background-color var(--dur-micro) var(--ease-out),
+                color var(--dur-micro) var(--ease-out);
+}
+
+.topbar-settings .pref-btn:hover {
+    background: var(--tint-hover);
+    color: var(--color-ink);
+}
+
+.topbar-settings .pref-btn[aria-pressed="true"] {
+    background: var(--color-accent-soft);
+    color: var(--color-accent);
+}
+
+.topbar-settings .pref-btn:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: -2px;
+}
+
+[data-theme="dark"] .theme-icon-light,
+[data-theme="light"] .theme-icon-dark {
+    display: none;
+}
+
+/* -- Connection alert strip ---------------------------------------------- */
+.conn-strip {
+    display: none;
+    position: sticky;
+    top: 0;
+    z-index: var(--z-sticky-nav);
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-sm);
+    flex-wrap: wrap;
+    margin-bottom: var(--space-xs);
+    padding: var(--space-xs) var(--space-sm);
+    border: 1px solid var(--color-rule-strong);
+    border-radius: var(--radius-sm);
+    background: var(--color-paper-2);
+    color: var(--color-ink-2);
+    font-size: var(--text-sm);
+    font-weight: 500;
+}
+
+.conn-strip.is-visible {
+    display: flex;
+}
+
+.conn-strip.is-critical {
+    border-color: var(--tint-error-border);
+    background: var(--tint-error-soft);
+    color: var(--color-error);
+    font-weight: 600;
+}
+
+.conn-strip.is-critical i {
+    color: var(--color-error);
+}
+
+.conn-strip i {
+    color: var(--color-warning);
+}
+
+.conn-strip .conn-strip-text {
+    display: flex;
+    align-items: center;
+    gap: var(--space-xs);
+    min-width: 0;
+}
+
+.conn-strip .conn-strip-text span {
+    overflow-wrap: anywhere;
+}
+
+.conn-strip .btn {
+    min-height: 30px;
+    padding: 0 var(--space-sm);
+    font-size: var(--text-xs);
+}
+
+/* -- Guide accordion ------------------------------------------------------ */
+.guide-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-sm);
+    flex-wrap: wrap;
+}
+
+.guide-toolbar .guide-toolbar-title {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.guide-toolbar .guide-toolbar-title strong {
+    font-size: var(--text-md);
+}
+
+.guide-toolbar .guide-toolbar-actions {
+    display: flex;
+    gap: var(--space-xs);
+    flex-wrap: wrap;
+}
+
+#tab-guide > .card > .card-header,
+#tab-guide .guide-card-header {
+    position: relative;
+    padding-inline-end: var(--space-lg);
+    cursor: pointer;
+    user-select: none;
+}
+
+#tab-guide > .card > .card-header::after {
+    content: "";
+    position: absolute;
+    inset-inline-end: var(--space-xs);
+    top: calc(50% - 3px);
+    width: 8px;
+    height: 8px;
+    border-right: 2px solid var(--color-muted);
+    border-bottom: 2px solid var(--color-muted);
+    transform: rotate(45deg);
+    transition: transform var(--dur-short) var(--ease-out);
+}
+
+#tab-guide > .card.is-open > .card-header::after {
+    transform: rotate(225deg);
+    top: calc(50% - 8px);
+}
+
+#tab-guide > .card > .card-header:hover h3 {
+    color: var(--color-accent);
+}
+
+#tab-guide > .card > .card-header:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 4px;
+    border-radius: var(--radius-sm);
+}
+
+#tab-guide .guide-body {
+    display: none;
+}
+
+#tab-guide > .card.is-open > .guide-body {
+    display: block;
+}
+
+/* -- Emoji picker --------------------------------------------------------- */
+.emoji-picker {
+    position: relative;
+    display: inline-block;
+}
+
+.emoji-picker > summary {
+    list-style: none;
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border: 1px solid var(--color-rule-strong);
+    border-radius: var(--radius-sm);
+    background: var(--color-paper-2);
+    color: var(--color-muted);
+    cursor: pointer;
+    font-size: 1rem;
+    line-height: 1;
+    transition: border-color var(--dur-micro) var(--ease-out),
+                color var(--dur-micro) var(--ease-out);
+}
+
+.emoji-picker > summary::-webkit-details-marker {
+    display: none;
+}
+
+.emoji-picker > summary:hover,
+.emoji-picker[open] > summary {
+    border-color: var(--color-accent);
+    color: var(--color-accent);
+}
+
+.emoji-picker .emoji-grid {
+    position: absolute;
+    bottom: calc(100% + 6px);
+    inset-inline-start: 0;
+    z-index: var(--z-dropdown);
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 2px;
+    padding: var(--space-xs);
+    background: var(--color-paper-2);
+    border: 1px solid var(--color-rule-strong);
+    border-radius: var(--radius-inner);
+    box-shadow: var(--shadow-pop);
+}
+
+.btn-emoji {
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    font-size: 1rem;
+    line-height: 1;
+    cursor: pointer;
+    transition: background-color var(--dur-micro) var(--ease-out);
+}
+
+.btn-emoji:hover {
+    background: var(--color-accent-soft);
+}
+
+/* -- Print / PDF --------------------------------------------------------- */
+.print-only {
+    display: none;
+}
+
+.print-header {
+    padding-bottom: var(--space-sm);
+    margin-bottom: var(--space-md);
+    border-bottom: 2px solid var(--color-ink);
+}
+
+.print-header .print-brand {
+    font-family: var(--font-display);
+    font-size: 18pt;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+}
+
+.print-header .print-title {
+    font-size: 13pt;
+    font-weight: 600;
+    margin-top: 2px;
+}
+
+.print-header .print-meta {
+    font-size: 9.5pt;
+    color: var(--color-muted);
+    margin-top: 4px;
+}
+
+@media print {
+    @page {
+        margin: 14mm;
+    }
+
+    :root,
+    [data-theme="dark"] {
+        --color-paper: #ffffff;
+        --color-paper-0: #f7f6f3;
+        --color-paper-2: #ffffff;
+        --color-paper-3: #f7f6f3;
+        --color-ink: #14130f;
+        --color-ink-2: #383630;
+        --color-muted: #5d584e;
+        --color-rule: #d3cec3;
+        --color-rule-strong: #9c9688;
+        --color-accent: #1e4c3c;
+        --color-accent-ink: #ffffff;
+        --color-success: #1f6b47;
+        --color-error: #a33636;
+        --color-warning: #96620f;
+        --color-accent-2: #8a5a22;
+    }
+
+    body {
+        background: #ffffff;
+    }
+
+    .sidebar,
+    .topbar,
+    .alert-container,
+    .campaign-reminder-ticker,
+    .active-campaign-banner,
+    #licenseWarningBar,
+    .conn-strip,
+    .modal,
+    .guide-toolbar,
+    .guide-toolbar-card,
+    .topbar-settings,
+    .toolbar,
+    .table-toolbar,
+    .bulk-bar,
+    .pagination-wrapper,
+    .quick-chip,
+    .inbox-composer-row,
+    .emoji-picker,
+    .account-pills-bar,
+    .contacts-segment-bar {
+        display: none !important;
+    }
+
+    .app-layout,
+    .main-content {
+        display: block;
+        padding: 0;
+        min-height: 0;
+    }
+
+    .tab-pane {
+        display: none !important;
+    }
+
+    .tab-pane.active {
+        display: block !important;
+    }
+
+    .print-only {
+        display: block !important;
+    }
+
+    .card,
+    .chart-card,
+    .stat-card {
+        break-inside: avoid;
+        box-shadow: none;
+        border: 1px solid var(--color-rule);
+        margin-bottom: 8pt;
+        padding: 10pt;
+    }
+
+    #tab-guide > .card > .card-header {
+        cursor: default;
+    }
+
+    #tab-guide .guide-body {
+        display: block !important;
+    }
+
+    .data-table th {
+        position: static;
+    }
+
+    .data-table,
+    .data-table th,
+    .data-table td {
+        font-size: 9pt;
+    }
+
+    .chart-container-wrapper {
+        height: 200px;
+    }
+
+    canvas {
+        max-height: 200px;
+    }
+
+    .stat-value {
+        font-size: 16pt;
+    }
+
+    a[href]::after {
+        content: "";
+    }
+}
+
+/* -- Density -------------------------------------------------------------- */
+:root[data-density="compact"] {
+    --space-sm: 9px;
+    --space-md: 12px;
+    --space-lg: 16px;
+    --text-sm: 0.78rem;
+    --text-md: 0.9rem;
+}
+
+:root[data-density="compact"] .main-content {
+    padding: var(--space-xs) var(--space-md) var(--space-md);
+    gap: var(--space-xs);
+}
+
+:root[data-density="compact"] .card,
+:root[data-density="compact"] .chart-card {
+    padding: var(--space-sm);
+}
+
+:root[data-density="compact"] .data-table th,
+:root[data-density="compact"] .data-table td {
+    padding-top: 4px;
+    padding-bottom: 4px;
+}
+
+:root[data-density="compact"] .nav-item {
+    min-height: 32px;
+}
+
+:root[data-density="compact"] .stat-card {
+    padding: var(--space-xs) var(--space-sm);
+}
+
+:root[data-density="compact"] .stat-value {
+    font-size: var(--text-xl);
+}
+
+:root[data-density="compact"] .topbar {
+    padding-top: 2px;
+    padding-bottom: var(--space-xs);
+}
+
+:root[data-density="compact"] .chart-container-wrapper {
+    height: 220px;
+}
+
+:root[data-density="compact"] .btn {
+    min-height: 34px;
+}

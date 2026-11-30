@@ -1,0 +1,160 @@
+/* WHBot Pro - customer insights + AI assistant settings */
+
+.insights-days-label {
+    font-size: var(--text-xs);
+    color: var(--color-muted);
+}
+
+.insights-days-input {
+    width: 68px;
+}
+
+.insights-category-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+    gap: var(--space-md);
+    margin-bottom: var(--space-md);
+}
+
+.insights-category-card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-sm);
+}
+
+.insights-category-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-sm);
+}
+
+.insights-category-head .card-title {
+    margin: 0;
+    font-size: var(--text-md, 1rem);
+}
+
+.insights-best {
+    display: grid;
+    gap: 2px;
+    padding: var(--space-sm);
+    border: 1px solid var(--color-rule);
+    border-radius: var(--radius-sm);
+    background: var(--color-paper-2);
+}
+
+.insights-best-label {
+    font-size: var(--text-xs);
+    color: var(--color-muted);
+}
+
+.insights-best-name {
+    font-size: var(--text-sm);
+    color: var(--color-ink);
+}
+
+.insights-best-meta {
+    font-size: var(--text-xs);
+    color: var(--color-ink-2, var(--color-muted));
+}
+
+.insights-best .btn {
+    justify-self: start;
+    margin-top: var(--space-2xs);
+}
+
+.insights-mini-table {
+    font-size: var(--text-xs);
+}
+
+.insights-rank {
+    width: 28px;
+    text-align: center;
+    color: var(--color-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.insights-link {
+    color: var(--color-accent);
+    font-size: var(--text-xs);
+    text-decoration: none;
+    border-bottom: 1px dashed currentColor;
+}
+
+.insights-link:hover {
+    color: var(--color-accent-2, var(--color-accent));
+}
+
+.insight-chip {
+    display: inline-block;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: var(--color-paper-3, var(--color-paper-2));
+    border: 1px solid var(--color-rule);
+    font-size: var(--text-xs);
+    color: var(--color-ink-2, var(--color-ink));
+    white-space: nowrap;
+}
+
+.insight-idle {
+    font-variant-numeric: tabular-nums;
+    color: var(--color-warning, var(--color-ink));
+    font-weight: 600;
+}
+
+.insights-muted {
+    color: var(--color-muted);
+    font-size: var(--text-xs);
+}
+
+/* ---------- AI assistant ---------- */
+
+.ai-bot-card {
+    border-inline-start: 3px solid var(--color-accent);
+}
+
+.ai-bot-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2xs);
+    font-size: var(--text-sm);
+    color: var(--color-ink);
+    cursor: pointer;
+}
+
+.ai-bot-switch input {
+    width: 16px;
+    height: 16px;
+    accent-color: var(--color-accent);
+    cursor: pointer;
+}
+
+.ai-bot-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: var(--space-sm);
+    margin-bottom: var(--space-sm);
+}
+
+.insight-ai-sample {
+    display: grid;
+    gap: 4px;
+    padding: var(--space-sm);
+    border: 1px solid var(--color-rule);
+    border-radius: var(--radius-sm);
+    background: var(--color-paper-2);
+}
+
+.insight-ai-reply {
+    margin: 0;
+    font-size: var(--text-sm);
+    line-height: 1.7;
+    color: var(--color-ink);
+    white-space: pre-wrap;
+}
+
+.conversation-preview {
+    max-width: 320px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}

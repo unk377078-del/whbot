@@ -9,14 +9,17 @@ const QRCode = require('qrcode');
 const path = require('path');
 const fs = require('fs');
 const db = require('./database');
+const licensing = require('./licensing');
 const PolymorphicEngine = require('./polymorphicEngine');
+const aiBot = require('./aiBot');
+const chatHistory = require('./chatHistory');
 
 class MultiAccountWhatsAppService {
     constructor() {
         this.io = null;
         this.sessions = new Map();
         this.autoReplyCooldowns = new Map();
-        this.baseAuthDir = path.join(__dirname, '..', 'data', 'auth');
+        this.baseAuthDir = path.join(require('./dataDir'), 'auth');
 
         if (!fs.existsSync(this.baseAuthDir)) {
             fs.mkdirSync(this.baseAuthDir, { recursive: true });
@@ -96,6 +99,8 @@ class MultiAccountWhatsAppService {
         if (!account) {
             throw new Error(`الحساب رقم ${id} غير موجود.`);
         }
+
+        licensing.assertCanConnectAccount(id, this.getConnectedAccountIds());
 
         // Cleanly terminate previous socket if force restart requested
         if (forceRestart && session.sock) {
@@ -228,14 +233,18 @@ class MultiAccountWhatsAppService {
                             message: `جاري إعادة اتصال الحساب "${account.name}" تلقائياً باستخدام الجلسة المحفوظة...` 
                         });
                         setTimeout(() => {
-                            if (!session.isConnected && !session.isConnecting) {
-                                this.connectAccount(id);
+                            if (!session.isConnected && !session.isConnecting && licensing.getLicenseStatus().active) {
+                                this.connectAccount(id).catch(err => {
+                                    console.log(`[Account #${id}] Reconnect skipped:`, err.message);
+                                });
                             }
                         }, reconnectDelay);
                     } else {
                         setTimeout(() => {
-                            if (!session.isConnected && !session.isConnecting) {
-                                this.connectAccount(id);
+                            if (!session.isConnected && !session.isConnecting && licensing.getLicenseStatus().active) {
+                                this.connectAccount(id).catch(err => {
+                                    console.log(`[Account #${id}] Reconnect skipped:`, err.message);
+                                });
                             }
                         }, 4000);
                     }
@@ -292,13 +301,24 @@ class MultiAccountWhatsAppService {
                 }
             });
 
-            // History sync
-            sock.ev.on('messaging-history.set', ({ contacts, chats }) => {
+            // History sync: keep the conversations, not just the contact list.
+            sock.ev.on('messaging-history.set', ({ contacts, chats, messages }) => {
                 if (contacts && Array.isArray(contacts)) {
                     this.handleContactsUpdate(id, contacts);
                 }
                 if (chats && Array.isArray(chats)) {
                     this.handleChatsUpdate(id, chats);
+                }
+                if (Array.isArray(messages) && messages.length > 0) {
+                    try {
+                        const saved = chatHistory.saveHistoryMessages(id, messages);
+                        if (saved.added > 0) {
+                            console.log(`[History] Account #${id}: kept ${saved.added}/${saved.scanned} messages from ${saved.chats} chats.`);
+                            this.emit('history_synced', { accountId: id, ...saved });
+                        }
+                    } catch (err) {
+                        console.error(`[History] Could not store history for account #${id}:`, err.message);
+                    }
                 }
             });
 
@@ -344,7 +364,8 @@ class MultiAccountWhatsAppService {
                                 media_path: null,
                                 from_me: isFromMe,
                                 timestamp: timestamp,
-                                is_read: isFromMe ? 1 : 0
+                                is_read: isFromMe ? 1 : 0,
+                                wa_message_id: msg.key?.id || null
                             });
 
                             // Broadcast to live inbox UI
@@ -353,11 +374,28 @@ class MultiAccountWhatsAppService {
                                 message: savedMsg
                             });
 
-                            // If incoming message from customer (not me, not group), check auto-reply
+                            // Incoming customer message (not me, not group):
+                            // the AI assistant owns the reply when it is active,
+                            // otherwise the keyword rules answer as before.
                             if (!isFromMe && !isGroup) {
-                                this.triggerAutoReplyIfMatched(id, from, phone, pushName, text.trim()).catch(err => {
-                                    console.error(`[AutoReply] Error handling message for account #${id}:`, err.message);
-                                });
+                                let aiHandled = false;
+                                try {
+                                    aiHandled = aiBot.handleIncoming({
+                                        accountId: id,
+                                        jid: from,
+                                        phone,
+                                        name: pushName,
+                                        text: text.trim()
+                                    });
+                                } catch (err) {
+                                    console.error(`[AIBot] Could not schedule reply for #${id}:`, err.message);
+                                }
+
+                                if (!aiHandled) {
+                                    this.triggerAutoReplyIfMatched(id, from, phone, pushName, text.trim()).catch(err => {
+                                        console.error(`[AutoReply] Error handling message for account #${id}:`, err.message);
+                                    });
+                                }
                             }
                         }
                     }
@@ -450,6 +488,16 @@ class MultiAccountWhatsAppService {
                         memberCount: members
                     });
                 }
+                // Groups that arrive without a subject get one from WhatsApp.
+                for (const item of groupItems) {
+                    if (item.name !== 'مجموعة واتساب') continue;
+                    try {
+                        item.name = (await session.sock.groupMetadata(item.jid))?.subject || item.name;
+                    } catch (err) {
+                        // Not a member anymore, or the phone is offline.
+                    }
+                }
+
                 groupCount = db.upsertContactsBatch(id, groupItems);
             }
         } catch (err) {
@@ -492,7 +540,7 @@ class MultiAccountWhatsAppService {
 
     async triggerAutoReplyIfMatched(accountId, jid, phone, pushName, text) {
         try {
-            const rules = db.getActiveAutoRepliesForAccount(accountId);
+            const rules = await db.getActiveAutoRepliesForAccount(accountId);
             if (!rules || rules.length === 0) return;
 
             const normalizedText = text.trim().toLowerCase();
@@ -538,10 +586,11 @@ class MultiAccountWhatsAppService {
 
                     let replyContent = rule.reply_text.replace(/\{name\}|\[الاسم\]|\{الاسم\}/gi, pushName || 'عميلنا العزيز');
 
+                    let sent = null;
                     if (rule.media_path && fs.existsSync(rule.media_path)) {
-                        await this.sendMediaMessage(accountId, jid, rule.media_path, replyContent);
+                        sent = await this.sendMediaMessage(accountId, jid, rule.media_path, replyContent);
                     } else {
-                        await this.sendTextMessage(accountId, jid, replyContent);
+                        sent = await this.sendTextMessage(accountId, jid, replyContent);
                     }
 
                     const botMsg = db.saveInboxMessage({
@@ -553,7 +602,8 @@ class MultiAccountWhatsAppService {
                         media_path: rule.media_path || null,
                         from_me: 1,
                         timestamp: Date.now(),
-                        is_read: 1
+                        is_read: 1,
+                        wa_message_id: sent?.key?.id || null
                     });
 
                     this.emit('inbox_message_received', {
@@ -738,8 +788,29 @@ class MultiAccountWhatsAppService {
     }
 
 
+    disconnectAllWithoutLogout() {
+        for (const [id, session] of this.sessions.entries()) {
+            try {
+                if (session.sock) {
+                    session.sock.ev.removeAllListeners();
+                    session.sock.end(undefined);
+                }
+            } catch (e) {}
+            session.sock = null;
+            session.isConnected = false;
+            session.isConnecting = false;
+            session.qrCodeDataUrl = null;
+            db.updateAccountInfo(id, { status: 'disconnected' });
+        }
+    }
+
     async autoConnectAll() {
-        const accounts = db.getAllAccounts();
+        const lic = licensing.getLicenseStatus();
+        if (!lic.active) {
+            console.log('[AutoConnect] License inactive or expired. Skipping auto-connect until activated.');
+            return;
+        }
+        const accounts = db.getAllAccounts().slice(0, lic.maxNumbers);
         for (const account of accounts) {
             const authDir = this.getAuthDirForAccount(account.session_id);
             const hasSavedCreds = fs.existsSync(path.join(authDir, 'creds.json'));

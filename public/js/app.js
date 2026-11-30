@@ -219,7 +219,7 @@ function updateTopbarIdentity() {
     const displayName = targetAcc.user_name ? `${targetAcc.name} (${targetAcc.user_name})` : targetAcc.name;
     nameEl.textContent = displayName;
     phoneEl.innerHTML = targetAcc.phone ? 
-        `<i class="fa-solid fa-mobile-screen" style="font-size:0.75rem; color:var(--primary); margin-left:4px;"></i><span dir="ltr">${escapeHtml(targetAcc.phone)}</span>` : 
+        `<i class="fa-solid fa-mobile-screen phone-icon"></i><span dir="ltr">${escapeHtml(targetAcc.phone)}</span>` :
         (targetAcc.isConnected ? 'متصل وجاهز' : (targetAcc.status === 'scan_qr' ? 'بانتظار المسح' : 'غير متصل'));
 
     if (dot) {
@@ -234,7 +234,7 @@ function updateTopbarIdentity() {
     if (sideDot) sideDot.className = 'branch-status-dot ' + (targetAcc.isConnected ? 'online' : 'offline');
     if (sidePhone) {
         sidePhone.innerHTML = targetAcc.phone ? 
-            `<i class="fa-solid fa-mobile-screen"></i> <span dir="ltr">${escapeHtml(targetAcc.phone)}</span>` : 
+            `<i class="fa-solid fa-mobile-screen phone-icon"></i> <span dir="ltr">${escapeHtml(targetAcc.phone)}</span>` :
             (targetAcc.isConnected ? 'متصل' : 'غير متصل');
     }
     if (sideQuota && targetAcc.sentToday !== undefined) {
@@ -284,14 +284,14 @@ function renderCustomBranchDropdown() {
     if (activeAcc) {
         if (btnName) btnName.textContent = activeAcc.name;
         if (btnPhone) {
-            btnPhone.innerHTML = `<i class="fa-solid fa-mobile-screen"></i> <span>${activeAcc.phone ? escapeHtml(activeAcc.phone) : 'بدون رقم'}</span>`;
+            btnPhone.innerHTML = `<i class="fa-solid fa-mobile-screen phone-icon"></i> <span>${activeAcc.phone ? escapeHtml(activeAcc.phone) : 'بدون رقم'}</span>`;
         }
         if (btnDot) {
             btnDot.className = 'branch-dot ' + (activeAcc.isConnected ? 'online' : (activeAcc.status === 'scan_qr' ? 'scan_qr' : 'offline'));
         }
     } else {
         if (btnName) btnName.textContent = 'لا توجد أرقام مسجلة';
-        if (btnPhone) btnPhone.innerHTML = `<i class="fa-solid fa-mobile-screen"></i> <span>--</span>`;
+        if (btnPhone) btnPhone.innerHTML = `<i class="fa-solid fa-mobile-screen phone-icon"></i> <span>--</span>`;
         if (btnDot) btnDot.className = 'branch-dot offline';
     }
 
@@ -318,7 +318,7 @@ function renderCustomBranchDropdown() {
                     }
                     <div class="branch-item-meta">
                         <strong class="branch-item-name">${escapeHtml(a.name)}</strong>
-                        <span class="branch-item-phone" dir="ltr"><i class="fa-solid fa-mobile-screen"></i> <span>${phoneFormatted}</span></span>
+                        <span class="branch-item-phone" dir="ltr"><i class="fa-solid fa-mobile-screen phone-icon"></i> <span>${phoneFormatted}</span></span>
                     </div>
                 </div>
                 ${isSelected ? '<i class="fa-solid fa-check branch-item-check"></i>' : ''}
@@ -342,9 +342,9 @@ function renderAccountsSelectDropdowns() {
     if (activeSelect) {
         activeSelect.innerHTML = '';
         accountsList.forEach(a => {
-            const statusIcon = a.isConnected ? '🟢' : (a.status === 'scan_qr' ? '🟡' : '🔴');
-            const phoneText = a.phone ? `📱 ${a.phone}` : '';
-            activeSelect.innerHTML += `<option value="${a.id}">${statusIcon} ${escapeHtml(a.name)} ${phoneText}</option>`;
+            const stateText = a.isConnected ? 'متصل' : (a.status === 'scan_qr' ? 'بانتظار المسح' : 'غير متصل');
+            const phoneText = a.phone ? ` — ${a.phone}` : '';
+            activeSelect.innerHTML += `<option value="${a.id}">${escapeHtml(a.name)}${phoneText} · ${stateText}</option>`;
         });
         activeSelect.value = defaultAccId;
     }
@@ -352,8 +352,8 @@ function renderAccountsSelectDropdowns() {
     if (campSelect) {
         campSelect.innerHTML = '';
         accountsList.forEach(a => {
-            const statusIcon = a.isConnected ? '🟢' : '🔴';
-            campSelect.innerHTML += `<option value="${a.id}">${statusIcon} ${escapeHtml(a.name)} ${a.phone ? `📱 ${a.phone}` : ''}</option>`;
+            const stateText = a.isConnected ? 'متصل' : 'غير متصل';
+            campSelect.innerHTML += `<option value="${a.id}">${escapeHtml(a.name)}${a.phone ? ` — ${a.phone}` : ''} · ${stateText}</option>`;
         });
         campSelect.value = defaultAccId;
     }
@@ -361,7 +361,7 @@ function renderAccountsSelectDropdowns() {
     if (importSelect) {
         importSelect.innerHTML = '';
         accountsList.forEach(a => {
-            importSelect.innerHTML += `<option value="${a.id}">${escapeHtml(a.name)} ${a.phone ? `📱 ${a.phone}` : ''}</option>`;
+            importSelect.innerHTML += `<option value="${a.id}">${escapeHtml(a.name)} ${a.phone ? `— ${a.phone}` : ''}</option>`;
         });
         importSelect.value = defaultAccId;
     }
@@ -369,7 +369,7 @@ function renderAccountsSelectDropdowns() {
     if (quickSelect) {
         quickSelect.innerHTML = '';
         accountsList.forEach(a => {
-            quickSelect.innerHTML += `<option value="${a.id}">${escapeHtml(a.name)} ${a.phone ? `📱 ${a.phone}` : ''}</option>`;
+            quickSelect.innerHTML += `<option value="${a.id}">${escapeHtml(a.name)} ${a.phone ? `— ${a.phone}` : ''}</option>`;
         });
         quickSelect.value = defaultAccId;
     }
@@ -385,7 +385,7 @@ function renderAccountsSelectDropdowns() {
     if (autoReplySelect) {
         autoReplySelect.innerHTML = '';
         accountsList.forEach(a => {
-            autoReplySelect.innerHTML += `<option value="${a.id}">${escapeHtml(a.name)} ${a.phone ? `📱 ${a.phone}` : ''}</option>`;
+            autoReplySelect.innerHTML += `<option value="${a.id}">${escapeHtml(a.name)} ${a.phone ? `— ${a.phone}` : ''}</option>`;
         });
         autoReplySelect.value = defaultAccId;
     }
@@ -445,7 +445,7 @@ function renderContactsAccountTabsBar() {
             <button type="button" class="account-pill-btn ${isActive ? 'active' : ''}" onclick="switchContactsAccount(${a.id})">
                 <i class="fa-solid ${icon}"></i>
                 <span>${escapeHtml(a.name)}</span>
-                ${a.phone ? `<small dir="ltr"><i class="fa-solid fa-mobile-screen"></i> ${escapeHtml(a.phone)}</small>` : ''}
+                ${a.phone ? `<small dir="ltr"><i class="fa-solid fa-mobile-screen phone-icon"></i> ${escapeHtml(a.phone)}</small>` : ''}
                 <span class="pill-count">${total} جهة مسجلة</span>
             </button>
         `;
@@ -485,7 +485,7 @@ function renderOverviewAccountsGrid() {
         html += `
             <div class="account-mini-card ${isSelected ? 'active-account' : ''}" onclick="selectAccountFromCard(${a.id})">
                 <div class="acc-mini-left">
-                    <div class="acc-avatar" style="${isConn ? 'background:rgba(16,185,129,0.15); color:#10b981;' : 'background:rgba(239,68,68,0.15); color:#ef4444;'}">
+                    <div class="acc-avatar" style="${isConn ? 'background:var(--tint-success-soft); color:var(--color-success);' : 'background:var(--tint-error-soft); color:var(--color-error);'}">
                         ${pic ? 
                             `<img src="${pic}" class="acc-avatar-img" style="width:100%;height:100%;border-radius:50%;object-fit:cover;" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline';">
                              <i class="fa-brands fa-whatsapp" style="display:none;"></i>` : 
@@ -494,7 +494,7 @@ function renderOverviewAccountsGrid() {
                     </div>
                     <div class="acc-mini-details">
                         <strong>${escapeHtml(a.name)} ${a.user_name ? `<small style="color:var(--primary); font-weight:normal;">(${escapeHtml(a.user_name)})</small>` : ''}</strong>
-                        <span>${a.phone ? `<span dir="ltr" style="display:inline-flex; align-items:center; gap:4px;"><i class="fa-solid fa-mobile-screen" style="color:var(--primary); font-size:0.75rem;"></i> ${escapeHtml(a.phone)}</span>` : (isQr ? 'بانتظار مسح الـ QR' : 'غير متصل')}</span>
+                        <span>${a.phone ? `<span dir="ltr" style="display:inline-flex; align-items:center; gap:4px;"><i class="fa-solid fa-mobile-screen phone-icon"></i> ${escapeHtml(a.phone)}</span>` : (isQr ? 'بانتظار مسح الـ QR' : 'غير متصل')}</span>
                     </div>
                 </div>
                 <div>
@@ -550,7 +550,7 @@ function renderAccountsCardsGrid() {
                             </div>
                             <div class="acc-meta">
                                 <h3>${escapeHtml(a.name)}</h3>
-                                <p dir="ltr" style="text-align:right; display:flex; align-items:center; gap:6px;"><i class="fa-solid fa-mobile-screen" style="color:var(--primary);"></i> <span>${a.phone ? escapeHtml(a.phone) : 'لم يتم ربط رقم الهاتف بعد'}</span></p>
+                                <p dir="ltr" style="text-align:right; display:flex; align-items:center; gap:6px;"><i class="fa-solid fa-mobile-screen phone-icon"></i> <span>${a.phone ? escapeHtml(a.phone) : 'لم يتم ربط رقم الهاتف بعد'}</span></p>
                                 ${a.user_name ? `<span class="acc-whatsapp-name"><i class="fa-solid fa-circle-check"></i> الاسم على واتساب: <strong>${escapeHtml(a.user_name)}</strong></span>` : ''}
                             </div>
                         </div>
@@ -805,8 +805,11 @@ function switchTab(tabId) {
         logs: { title: 'سجل الإرسال الحي والتقارير', sub: 'تتبع كل رسالة تم إرسالها ووقتها والرقم الذي أرسلها وحالتها' },
         inbox: { title: 'المحادثات والرسائل المباشرة للفرع', sub: 'صندوق رسائل واتساب الحي مع إمكانية الرد الفوري المباشر' },
         autoreply: { title: 'الرد الآلي الذكي (Chatbot أسعار الفرع)', sub: 'ردود آلية ذكية للرد الفوري على الأسعار والعناوين والعروض مع فواصل طبيعية' },
+        insights: { title: 'العملاء والتحليلات الذكية', sub: 'أصناف العملاء (بيضاء، بلدي، صدور، وراك)، العملاء الخاملون، وأفضل عميل في كل صنف' },
+        conversations: { title: 'المحادثات المحفوظة', sub: 'كل المحادثات اللي اتخزن نصها من واتساب مع صنفها وعدد رسائلها' },
         quicksend: { title: 'إرسال رسالة تجريبية مباشرة', sub: 'اختبار الاتصال بأي رقم مباشرة للتأكد من جاهزية النظام' },
-        guide: { title: 'دليل العمل والتشغيل الآمن ومكافحة الحظر', sub: 'التعليمات والمعايير الدقيقة لعدد الرسائل، التوقيت، الفواصل، واستراتيجيات حماية الأرقام' }
+        guide: { title: 'دليل العمل والتشغيل الآمن ومكافحة الحظر', sub: 'التعليمات والمعايير الدقيقة لعدد الرسائل، التوقيت، الفواصل، واستراتيجيات حماية الأرقام' },
+        system: { title: 'النظام والنسخ الاحتياطي', sub: 'حالة قاعدة البيانات والملفات المرفوعة، النسخ الاحتياطية اليومية، وصيانة السجلات' }
     };
 
     const h = headers[tabId] || { title: 'WHBot Pro', sub: '' };
@@ -816,13 +819,16 @@ function switchTab(tabId) {
     if (tabId === 'overview') { loadAnalytics(); loadAccounts(); }
     if (tabId === 'accounts') loadAccounts();
     if (tabId === 'inbox') loadInboxConversations();
-    if (tabId === 'autoreply') loadAutoReplies();
+    if (tabId === 'autoreply') { loadAutoReplies(); if (typeof loadAiBotConfig === 'function') loadAiBotConfig(); }
+    if (tabId === 'insights' && typeof loadInsights === 'function') loadInsights(false);
+    if (tabId === 'conversations' && typeof loadConversations === 'function') loadConversations(false);
     if (tabId === 'contacts') { loadTags(); loadContacts(contactsData.page || 1); }
     if (tabId === 'groups') loadGroups();
     if (tabId === 'sequences') loadSequences();
     if (tabId === 'campaigns') { loadSequences(); loadCampaigns(); }
     if (tabId === 'logs') loadLogs();
     if (tabId === 'guide') runSafetyCalculator();
+    if (tabId === 'system' && typeof loadSystemStatus === 'function') loadSystemStatus(false);
 }
 
 function refreshCurrentTab() {
@@ -847,6 +853,7 @@ async function loadAnalytics() {
 }
 
 function renderAnalytics(analytics) {
+    window.lastAnalytics = analytics;
     document.getElementById('statTotalAccounts').textContent = Number(analytics.totalAccounts || accountsList.length || 0).toLocaleString();
     document.getElementById('statTotalIndividuals').textContent = Number(analytics.totalIndividuals || 0).toLocaleString();
     document.getElementById('statTotalGroups').textContent = Number(analytics.totalGroups || 0).toLocaleString();
@@ -910,6 +917,12 @@ function renderAnalytics(analytics) {
     renderAnalyticsCharts(analytics);
 }
 
+// Read a design token so canvas charts follow the active theme.
+function uiColor(name, fallback) {
+    const value = getComputedStyle(document.documentElement).getPropertyValue('--color-' + name).trim();
+    return value || fallback;
+}
+
 let chartContactsInstance = null;
 let chartTagsInstance = null;
 let chartDeliveryInstance = null;
@@ -919,9 +932,9 @@ function renderAnalyticsCharts(analytics) {
     if (typeof Chart === 'undefined') return;
     if (currentTab !== 'overview') return;
 
-    // Set Chart.js global defaults for Cairo font and dark mode
-    Chart.defaults.font.family = "'Cairo', sans-serif";
-    Chart.defaults.color = '#94a3b8';
+    // Chart defaults follow the active theme (light / dark)
+    Chart.defaults.font.family = getComputedStyle(document.documentElement).getPropertyValue('--font-body').trim() || 'sans-serif';
+    Chart.defaults.color = uiColor('muted', '#78736a');
 
     // 1. Chart: Contacts Health & Structure (Doughnut)
     const ctxContacts = document.getElementById('chartContactsStructure');
@@ -938,8 +951,8 @@ function renderAnalyticsCharts(analytics) {
                 labels: ['مسجلين بالاسم في هاتفي (100% أمان)', 'أرقام غير مسجلة بالاسم', 'مجموعات الواتساب'],
                 datasets: [{
                     data: [saved, unsaved, groups],
-                    backgroundColor: ['#10b981', '#64748b', '#06b6d4'],
-                    borderColor: '#1e293b',
+                    backgroundColor: [uiColor('success', '#1f6b47'), uiColor('muted', '#a89f8d'), uiColor('accent-hi', '#4d7f68')],
+                    borderColor: uiColor('paper-2', '#fcfbf6'),
                     borderWidth: 2,
                     hoverOffset: 6
                 }]
@@ -978,7 +991,7 @@ function renderAnalyticsCharts(analytics) {
         const tags = Array.isArray(analytics.tagBreakdown) ? analytics.tagBreakdown : [];
         const labels = tags.map(t => t.name);
         const counts = tags.map(t => t.count);
-        const bgColors = tags.map(t => t.color || '#3b82f6');
+        const bgColors = tags.map(t => t.color || '#1e4c3c');
 
         chartTagsInstance = new Chart(ctxTags, {
             type: 'bar',
@@ -1002,7 +1015,7 @@ function renderAnalyticsCharts(analytics) {
                     },
                     y: {
                         beginAtZero: true,
-                        grid: { color: 'rgba(255, 255, 255, 0.05)' },
+                        grid: { color: uiColor('rule', 'rgba(31, 30, 26, 0.08)') },
                         ticks: { precision: 0, font: { size: 11 } }
                     }
                 },
@@ -1037,7 +1050,7 @@ function renderAnalyticsCharts(analytics) {
         }
 
         const dataVals = total > 0 ? [sent, failed] : [1, 0];
-        const colors = total > 0 ? ['#10b981', '#ef4444'] : ['#334155', '#1e293b'];
+        const colors = total > 0 ? [uiColor('success', '#1f6b47'), uiColor('error', '#a33636')] : [uiColor('rule', '#ded7c8'), uiColor('paper-2', '#fcfbf6')];
         const labels = total > 0 ? ['رسائل ناجحة', 'رسائل فشلت'] : ['لا توجد رسائل مسجلة بعد', ''];
 
         chartDeliveryInstance = new Chart(ctxDelivery, {
@@ -1047,7 +1060,7 @@ function renderAnalyticsCharts(analytics) {
                 datasets: [{
                     data: dataVals,
                     backgroundColor: colors,
-                    borderColor: '#1e293b',
+                    borderColor: uiColor('paper-2', '#fcfbf6'),
                     borderWidth: 2,
                     hoverOffset: 6
                 }]
@@ -1085,12 +1098,12 @@ function renderAnalyticsCharts(analytics) {
 
         const camps = Array.isArray(analytics.campaignsBreakdown) ? analytics.campaignsBreakdown : [];
         const statusMap = {
-            completed: { label: 'مكتملة', color: '#10b981' },
-            running: { label: 'جارية لايف', color: '#38bdf8' },
-            resting: { label: 'استراحة', color: '#f59e0b' },
-            paused: { label: 'متوقفة', color: '#eab308' },
-            cancelled: { label: 'ملغاة', color: '#ef4444' },
-            pending: { label: 'قيد الانتظار', color: '#94a3b8' }
+            completed: { label: 'مكتملة', color: uiColor('success', '#1f6b47') },
+            running: { label: 'جارية لايف', color: uiColor('accent', '#38bdf8') },
+            resting: { label: 'استراحة', color: uiColor('warning', '#96620f') },
+            paused: { label: 'متوقفة', color: uiColor('accent-2', '#eab308') },
+            cancelled: { label: 'ملغاة', color: uiColor('error', '#a33636') },
+            pending: { label: 'قيد الانتظار', color: uiColor('muted', '#78736a') }
         };
 
         const labels = [];
@@ -1126,7 +1139,7 @@ function renderAnalyticsCharts(analytics) {
                     },
                     y: {
                         beginAtZero: true,
-                        grid: { color: 'rgba(255, 255, 255, 0.05)' },
+                        grid: { color: uiColor('rule', 'rgba(31, 30, 26, 0.08)') },
                         ticks: { precision: 0, font: { size: 11 } }
                     }
                 },
@@ -1199,7 +1212,7 @@ function renderTagsManagerList() {
     let html = '';
     tagsList.forEach(t => {
         html += `
-            <div class="tag-item" style="display:flex; justify-content:space-between; align-items:center; padding:10px; border-bottom:1px solid rgba(255,255,255,0.06);">
+            <div class="tag-item" style="display:flex; justify-content:space-between; align-items:center; padding:10px; border-bottom:1px solid var(--color-rule);">
                 <div style="display:flex; align-items:center; gap:10px;">
                     <span style="width:14px; height:14px; border-radius:50%; background-color:${t.color}; display:inline-block;"></span>
                     <strong>${escapeHtml(t.name)}</strong>
@@ -1340,38 +1353,38 @@ function renderContactsTable() {
     contactsData.rows.forEach(c => {
         const isChecked = selectedContactIds.has(c.id);
         const tagObj = tagsList.find(t => t.name === c.tag);
-        const tagColor = tagObj ? tagObj.color : '#3b82f6';
+        const tagColor = tagObj ? tagObj.color : '#1e4c3c';
         const isGroup = c.is_group === 1;
 
         const sentCount = Number(c.messages_sent_count) || 0;
         let messagedBadge = '';
         if (isGroup) {
-            messagedBadge = '<span style="font-size:0.75rem; color:#94a3b8;">-</span>';
+            messagedBadge = '<span class="contact-message-none">-</span>';
         } else if (sentCount === 0) {
-            messagedBadge = '<span class="status-pill" style="background:rgba(16,185,129,0.12); color:#10b981; font-weight:700; font-size:0.75rem; padding:3px 8px; border-radius:6px; display:inline-flex; align-items:center; gap:4px;"><i class="fa-solid fa-sparkles"></i> 🆕 عميل جديد</span>';
+            messagedBadge = '<span class="contact-message-status contact-message-new"><i class="fa-solid fa-sparkles"></i> عميل جديد</span>';
         } else {
             const lastTime = c.last_message_at ? new Date(c.last_message_at).toLocaleDateString('ar-EG') : '';
-            messagedBadge = `<span class="status-pill" style="background:rgba(59,130,246,0.12); color:#60a5fa; font-weight:700; font-size:0.75rem; padding:3px 8px; border-radius:6px; display:inline-flex; align-items:center; gap:4px;" title="أُرسل له ${sentCount} رسالة ${lastTime ? `(آخرها: ${lastTime})` : ''}"><i class="fa-solid fa-paper-plane"></i> 💬 أُرسل له (${sentCount})</span>`;
+            messagedBadge = `<span class="contact-message-status contact-message-sent" title="أُرسل له ${sentCount} رسالة ${lastTime ? `(آخرها: ${lastTime})` : ''}"><i class="fa-solid fa-paper-plane"></i> أُرسل له (${sentCount})</span>`;
         }
 
         html += `
-            <tr style="${isGroup ? 'background-color: rgba(6, 182, 212, 0.04);' : ''}">
+            <tr class="${isGroup ? 'contact-row-group' : ''}">
                 <td>
                     <input type="checkbox" class="contact-checkbox" value="${c.id}" ${isChecked ? 'checked' : ''} onchange="toggleSelectContact(${c.id}, this)">
                 </td>
                 <td>
-                    ${isGroup ? 
-                        '<span class="badge-success" style="background:rgba(6,182,212,0.15); color:#06b6d4;"><i class="fa-solid fa-users"></i> مجموعة</span>' : 
+                    ${isGroup ?
+                        '<span class="contact-type-badge contact-type-group"><i class="fa-solid fa-users"></i> مجموعة</span>' :
                         (c.is_saved_in_phone === 1 ?
-                            '<span style="background:rgba(16,185,129,0.15); color:#10b981; padding:2px 8px; border-radius:4px; font-size:0.75rem; font-weight:700;"><i class="fa-solid fa-address-book"></i> مسجل بالهاتف</span>' :
-                            '<span style="background:rgba(148,163,184,0.15); color:#94a3b8; padding:2px 8px; border-radius:4px; font-size:0.75rem;"><i class="fa-solid fa-phone"></i> غير مسجل</span>'
+                            '<span class="contact-type-badge contact-type-saved"><i class="fa-solid fa-address-book"></i> مسجل بالهاتف</span>' :
+                            '<span class="contact-type-badge contact-type-unsaved"><i class="fa-solid fa-phone"></i> غير مسجل</span>'
                         )
                     }
                 </td>
                 <td><strong>${escapeHtml(c.name || (isGroup ? 'مجموعة واتساب' : 'بدون اسم'))}</strong></td>
-                <td dir="ltr" style="text-align:right;">${escapeHtml(c.phone)}</td>
+                <td dir="ltr" class="contact-phone">${escapeHtml(c.phone)}</td>
                 <td>
-                    <span style="font-size:0.8rem; color:#94a3b8; background:rgba(255,255,255,0.05); padding:2px 8px; border-radius:4px;">
+                    <span class="contact-account-chip">
                         ${escapeHtml(c.account_name || 'الرئيسي')}
                     </span>
                 </td>
@@ -1620,13 +1633,13 @@ function renderImportPreview(rows) {
     confirmBtn.disabled = false;
 
     const sample = rows.slice(0, 5);
-    let html = '<table style="width:100%; border-collapse:collapse;"><thead><tr style="color:#94a3b8; font-size:0.75rem;">';
+    let html = '<table style="width:100%; border-collapse:collapse;"><thead><tr style="color:var(--color-muted); font-size:0.75rem;">';
     const keys = Object.keys(sample[0]);
     keys.forEach(k => html += `<th style="padding:4px 8px; border-bottom:1px solid #334155;">${k}</th>`);
     html += '</tr></thead><tbody>';
 
     sample.forEach(r => {
-        html += '<tr style="border-bottom:1px solid rgba(255,255,255,0.05);">';
+        html += '<tr style="border-bottom:1px solid var(--color-rule);">';
         keys.forEach(k => html += `<td style="padding:4px 8px;">${r[k] !== undefined ? r[k] : ''}</td>`);
         html += '</tr>';
     });
@@ -1724,6 +1737,16 @@ function renderGroupsStats() {
     if (navCountEl) navCountEl.textContent = total;
 }
 
+// The number's own WhatsApp photo, with the WhatsApp logo as a fallback.
+function waNumberAvatar(acc) {
+    const pic = acc && (acc.profile_pic_url || acc.profilePicUrl);
+    if (!pic) return '<span class="wa-number-avatar"><i class="fa-brands fa-whatsapp"></i></span>';
+    return `<span class="wa-number-avatar">
+        <img src="${escapeHtml(pic)}" alt="" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='grid';">
+        <i class="fa-brands fa-whatsapp" style="display:none;"></i>
+    </span>`;
+}
+
 function renderGroupsAccountPills() {
     const container = document.getElementById('groupsAccountPillsBar');
     if (!container) return;
@@ -1735,10 +1758,14 @@ function renderGroupsAccountPills() {
         const isActive = currentAccId === Number(acc.id);
         const statusClass = acc.isConnected ? 'online' : 'offline';
         html += `
-            <button class="account-pill-btn ${isActive ? 'active' : ''}" onclick="switchGroupsAccount(${acc.id})">
+            <button type="button" class="groups-account-pill ${isActive ? 'active' : ''}" onclick="switchGroupsAccount(${acc.id})" title="${acc.isConnected ? 'متصل' : 'غير متصل'}">
+                ${waNumberAvatar(acc)}
+                <span class="groups-account-meta">
+                    <strong>${escapeHtml(acc.name)}</strong>
+                    <small dir="ltr">${acc.phone ? escapeHtml(acc.phone) : 'غير مربوط برقم'}</small>
+                    <span class="groups-account-count"><i class="fa-solid fa-users"></i> ${Number(acc.groups_count || 0).toLocaleString()} جروب</span>
+                </span>
                 <span class="pill-dot ${statusClass}"></span>
-                <span>${escapeHtml(acc.name)}</span>
-                <span class="pill-count">${acc.groups_count || 0} جروب</span>
             </button>
         `;
     });
@@ -1748,7 +1775,7 @@ function renderGroupsAccountPills() {
     const titleEl = document.getElementById('groupsAccountTitle');
     if (titleEl) {
         const acc = accountsList.find(a => a.id === currentAccId);
-        titleEl.textContent = `مجموعات الواتساب التابعة لرقم: ${acc ? acc.name : currentAccId}`;
+        titleEl.textContent = acc ? `— بتشوف مجموعات: ${acc.name}` : '';
     }
 }
 
@@ -1810,15 +1837,19 @@ function renderGroupsTable() {
                             <i class="fa-solid fa-users"></i>
                         </div>
                         <div>
-                            <strong style="color:#fff; font-size:0.95rem;">${escapeHtml(g.name || 'مجموعة واتساب')}</strong>
-                            <div style="font-size:0.75rem; color:#94a3b8;">${escapeHtml(g.tag || 'مجموعة واتساب')}</div>
+                            <strong style="color:var(--color-ink); font-size:0.95rem;">${escapeHtml(g.name || 'مجموعة واتساب')}</strong>
+                            <div style="font-size:0.75rem; color:var(--color-muted);">${escapeHtml(g.tag || 'مجموعة واتساب')}</div>
                         </div>
                     </div>
                 </td>
                 <td>
-                    <span class="account-tag-badge">
-                        <i class="fa-solid fa-sim-card"></i> ${escapeHtml(g.account_name || 'الرقم الرئيسي')}
-                    </span>
+                    <div class="group-account-cell">
+                        ${waNumberAvatar(accountsList.find(a => Number(a.id) === Number(g.account_id)))}
+                        <span class="group-account-meta">
+                            <strong>${escapeHtml(g.account_name || 'الرقم الرئيسي')}</strong>
+                            <small dir="ltr">${escapeHtml(g.account_phone || '')}</small>
+                        </span>
+                    </div>
                 </td>
                 <td>
                     <span class="badge-members">
@@ -1826,7 +1857,7 @@ function renderGroupsTable() {
                     </span>
                 </td>
                 <td>
-                    <code style="font-size:0.75rem; color:#cbd5e1; direction:ltr; display:inline-block;">${escapeHtml(g.jid)}</code>
+                    <code style="font-size:0.75rem; color:var(--color-ink-2); direction:ltr; display:inline-block;">${escapeHtml(g.jid)}</code>
                 </td>
                 <td>
                     <div class="action-btns">
@@ -2122,7 +2153,7 @@ function renderSequenceDetail(seq) {
 
     if (messages.length === 0) {
         container.innerHTML = `
-            <div class="text-center p-4 text-muted" style="border: 2px dashed rgba(255,255,255,0.1); border-radius:12px;">
+            <div class="text-center p-4 text-muted" style="border: 2px dashed var(--color-rule-strong); border-radius:12px;">
                 <i class="fa-regular fa-comment-dots" style="font-size:32px; margin-bottom:8px; display:block;"></i>
                 هذه السلسلة لا تحتوي على أي رسائل بعد. اضغط على "إضافة رسالة للسلسلة" لإضافة أول رسالة!
             </div>
@@ -2355,7 +2386,7 @@ function renderCampaignsGrid() {
                 <div>
                     <div class="flex-between mb-3">
                         <div>
-                            <h3 style="color:#fff; font-size:1.05rem;">${escapeHtml(camp.title)}</h3>
+                            <h3 style="color:var(--color-ink); font-size:1.05rem;">${escapeHtml(camp.title)}</h3>
                             <span class="subtitle"><i class="fa-solid fa-sim-card text-emerald"></i> من رقم: ${accountDisplay} • ${targetLabel}</span>
                         </div>
                         <span class="status-badge ${camp.status}" id="campStatusBadge-${camp.id}">
@@ -2363,11 +2394,11 @@ function renderCampaignsGrid() {
                         </span>
                     </div>
 
-                    <div style="font-size:0.85rem; color:#cbd5e1; margin-bottom:6px;">
+                    <div style="font-size:0.85rem; color:var(--color-ink-2); margin-bottom:6px;">
                         <i class="fa-solid fa-layer-group text-blue"></i> ${escapeHtml(camp.sequence_name || 'رسالة مخصصة')}
                     </div>
 
-                    <div id="campRestingBox-${camp.id}" style="display:${camp.status === 'resting' ? 'block' : 'none'}; background:rgba(245,158,11,0.15); border:1px solid #f59e0b; padding:6px 10px; border-radius:6px; font-size:0.8rem; color:#fbbf24; margin-bottom:8px;">
+                    <div id="campRestingBox-${camp.id}" style="display:${camp.status === 'resting' ? 'block' : 'none'}; background:var(--tint-accent2-soft); border:1px solid var(--color-warning); padding:6px 10px; border-radius:6px; font-size:0.8rem; color:var(--color-warning); margin-bottom:8px;">
                         <i class="fa-solid fa-bed"></i> <span id="campRestingText-${camp.id}">فترة استراحة لحماية الرقم...</span>
                     </div>
 
@@ -2375,18 +2406,18 @@ function renderCampaignsGrid() {
                         <div class="campaign-progress-fill" id="campProgressFill-${camp.id}" style="width: ${percent}%;"></div>
                     </div>
 
-                    <div class="flex-between mb-3" style="font-size:0.8rem; color:#94a3b8;">
+                    <div class="flex-between mb-3" style="font-size:0.8rem; color:var(--color-muted);">
                         <span>تم الإرسال: <strong id="campSentCount-${camp.id}" class="text-emerald">${sent}</strong> / ${total}</span>
                         <span>فشل: <strong class="text-orange" id="campFailedCount-${camp.id}">${failed}</strong></span>
                         <span id="campPercent-${camp.id}">${percent}%</span>
                     </div>
 
-                    <div style="font-size:0.75rem; color:var(--text-muted); margin-bottom:12px;">
+                    <div style="font-size:0.75rem; color:var(--color-muted); margin-bottom:12px;">
                         <i class="fa-regular fa-clock"></i> الموعد: ${new Date(camp.scheduled_at).toLocaleString('ar-EG')} • استراحة كل ${camp.batch_size || 15} رسائل لمدة ${camp.rest_minutes || 5} دقائق
                     </div>
                 </div>
 
-                <div class="action-btns mt-2" style="border-top:1px solid rgba(255,255,255,0.06); padding-top:10px; display:flex; gap:8px; flex-wrap:wrap;">
+                <div class="action-btns mt-2" style="border-top:1px solid var(--color-rule); padding-top:10px; display:flex; gap:8px; flex-wrap:wrap;">
                     ${camp.status === 'running' || camp.status === 'resting' ? `
                         <button class="btn btn-sm btn-secondary" onclick="pauseCampaign(${camp.id})">
                             <i class="fa-solid fa-pause"></i> إيقاف مؤقت
@@ -2434,12 +2465,12 @@ function renderOverviewRecentCampaigns() {
     const recent = campaignsList.slice(0, 4);
     let html = '<div style="display:flex; flex-direction:column; gap:10px;">';
     recent.forEach(c => {
-        const accText = c.is_rotation ? '🔄 تدوير بين الأرقام' : escapeHtml(c.account_name || 'الرقم الرئيسي');
+        const accText = c.is_rotation ? 'تدوير بين الأرقام' : escapeHtml(c.account_name || 'الرقم الرئيسي');
         html += `
-            <div style="display:flex; justify-content:space-between; align-items:center; padding:9px 14px; background:#0c121e; border-radius:8px; border:1px solid rgba(255,255,255,0.06);">
+            <div style="display:flex; justify-content:space-between; align-items:center; padding:9px 14px; background:var(--color-paper-0); border-radius:8px; border:1px solid var(--color-rule);">
                 <div>
-                    <strong style="font-size:0.9rem; color:#fff;">${escapeHtml(c.title)}</strong>
-                    <div style="font-size:0.75rem; color:#94a3b8;">${new Date(c.scheduled_at).toLocaleDateString('ar-EG')} • عبر: ${accText} • ${c.sent_count || 0} / ${c.total_targets || 0} مرسلة</div>
+                    <strong style="font-size:0.9rem; color:var(--color-ink);">${escapeHtml(c.title)}</strong>
+                    <div style="font-size:0.75rem; color:var(--color-muted);">${new Date(c.scheduled_at).toLocaleDateString('ar-EG')} • عبر: ${accText} • ${c.sent_count || 0} / ${c.total_targets || 0} مرسلة</div>
                 </div>
                 <span class="status-badge ${c.status}" style="font-size:0.7rem;">${c.status}</span>
             </div>
@@ -2592,7 +2623,7 @@ function renderActiveCampaignBanner(camp) {
             pauseBtn.className = 'btn btn-warning';
             pauseBtn.innerHTML = '<i class="fa-solid fa-pause"></i> <span id="btnBannerPauseResumeText">إيقاف مؤقت</span>';
         }
-        if (subInfoEl) subInfoEl.textContent = 'جاري الإرسال بفواصل ذكية وتشفير البصمة الرقمية';
+        if (subInfoEl) subInfoEl.textContent = 'جاري الإرسال وفق إعدادات الحملة';
         if (restingWrapper) restingWrapper.style.display = 'none';
     }
 }
@@ -2668,7 +2699,7 @@ async function previewPolymorphicVariations() {
 
     if (!previewArea || !samplesGrid) return;
     previewArea.style.display = 'block';
-    samplesGrid.innerHTML = '<div style="grid-column: 1 / -1; text-align:center; padding:15px; color:var(--text-muted);"><i class="fa-solid fa-spinner fa-spin"></i> جاري توليد 3 نماذج متباينة بالبصمة الرقمية...</div>';
+    samplesGrid.innerHTML = '<div style="grid-column: 1 / -1; text-align:center; padding:15px; color:var(--color-muted);"><i class="fa-solid fa-spinner fa-spin"></i> جاري تجهيز معاينات الرسالة...</div>';
 
     try {
         const res = await fetch('/api/campaigns/preview-polymorphic', {
@@ -2679,30 +2710,30 @@ async function previewPolymorphicVariations() {
         const data = await res.json();
         if (data.success && Array.isArray(data.samples)) {
             let html = '';
-            const labels = ['العميل الأول 👤 (صيغة 1)', 'العميل الثاني 👤 (صيغة 2)', 'العميل الثالث 👤 (صيغة 3)'];
-            const colors = ['#10b981', '#06b6d4', '#8b5cf6'];
+            const labels = ['العميل الأول (صيغة 1)', 'العميل الثاني (صيغة 2)', 'العميل الثالث (صيغة 3)'];
+            const colors = ['#1f6b47', '#4d7f68', '#8a5a22'];
 
             data.samples.forEach((sample, idx) => {
                 html += `
-                    <div style="background:#0c121e; border:1px solid rgba(255,255,255,0.08); border-radius:8px; padding:10px; display:flex; flex-direction:column; justify-content:space-between;">
+                    <div style="background:var(--color-paper-0); border:1px solid var(--color-rule); border-radius:8px; padding:10px; display:flex; flex-direction:column; justify-content:space-between;">
                         <div>
                             <div style="font-size:0.75rem; font-weight:700; color:${colors[idx]}; margin-bottom:6px; display:flex; align-items:center; gap:4px;">
                                 <i class="fa-solid fa-user-check"></i> ${labels[idx]}
                             </div>
-                            <pre style="white-space:pre-wrap; word-break:break-word; font-family:inherit; font-size:0.77rem; color:#e2e8f0; line-height:1.45; background:rgba(255,255,255,0.02); padding:8px; border-radius:6px; margin:0;">${escapeHtml(sample)}</pre>
+                            <pre style="white-space:pre-wrap; word-break:break-word; font-family:inherit; font-size:0.77rem; color:var(--color-ink); line-height:1.45; background:var(--color-paper-3); padding:8px; border-radius:6px; margin:0;">${escapeHtml(sample)}</pre>
                         </div>
-                        <div style="font-size:0.7rem; color:var(--text-muted); margin-top:6px; border-top:1px solid rgba(255,255,255,0.05); padding-top:4px;">
-                            <i class="fa-solid fa-fingerprint text-emerald"></i> بصمة رقمية فريدة 100%
+                        <div style="font-size:0.7rem; color:var(--color-muted); margin-top:6px; border-top:1px solid var(--color-rule); padding-top:4px;">
+                            <i class="fa-solid fa-circle-check text-emerald"></i> تمت معالجة بدائل Spintax والمتغيرات
                         </div>
                     </div>
                 `;
             });
             samplesGrid.innerHTML = html;
         } else {
-            samplesGrid.innerHTML = `<div style="grid-column: 1 / -1; color:#ef4444; padding:10px;">${data.error || 'فشل التوليد'}</div>`;
+            samplesGrid.innerHTML = `<div style="grid-column: 1 / -1; color:var(--color-error); padding:10px;">${data.error || 'فشل التوليد'}</div>`;
         }
     } catch (e) {
-        samplesGrid.innerHTML = `<div style="grid-column: 1 / -1; color:#ef4444; padding:10px;">خطأ: ${e.message}</div>`;
+        samplesGrid.innerHTML = `<div style="grid-column: 1 / -1; color:var(--color-error); padding:10px;">خطأ: ${e.message}</div>`;
     }
 }
 
@@ -2717,16 +2748,16 @@ async function handleCampAccountSelectChange() {
         const data = await res.json();
         if (data.success && data.stats) {
             const { sentToday, recommendedDailyCap, remainingSafe, isCapExceeded, isNearCap } = data.stats;
-            let color = '#10b981';
+            let color = '#1f6b47';
             let icon = 'fa-circle-check';
             let warningText = '';
 
             if (isCapExceeded) {
-                color = '#ef4444';
+                color = '#a33636';
                 icon = 'fa-triangle-exclamation';
                 warningText = ' (⚠️ تم بلوغ السقف الآمن لليوم!)';
             } else if (isNearCap) {
-                color = '#f59e0b';
+                color = '#96620f';
                 icon = 'fa-circle-exclamation';
                 warningText = ' (قاربت على سقف الأمان اليومي)';
             }
@@ -2763,8 +2794,8 @@ function applySafetyProfileByAudience() {
         if (restMinutes) restMinutes.value = 5;
 
         if (banner) {
-            banner.style.background = 'rgba(16, 185, 129, 0.12)';
-            banner.style.color = '#10b981';
+            banner.style.background = 'var(--tint-success-soft)';
+            banner.style.color = '#1f6b47';
             banner.innerHTML = '<i class="fa-solid fa-shield-check"></i> <span><strong>وضع أمان منخفض المخاطر:</strong> جمهور مسجل بالاسم بالهاتف.</span>';
         }
     } else {
@@ -2782,8 +2813,8 @@ function applySafetyProfileByAudience() {
         }
 
         if (banner) {
-            banner.style.background = 'rgba(245, 158, 11, 0.14)';
-            banner.style.color = '#fbbf24';
+            banner.style.background = 'var(--tint-accent2-soft)';
+            banner.style.color = '#96620f';
             banner.innerHTML = '<i class="fa-solid fa-shield-halved"></i> <span><strong>وضع الأمان المشدد تلقائياً:</strong> أرقام غير مسجلة - فواصل (15-25 ثانية) وسقف 70 عميل لحماية الخط.</span>';
         }
     }
@@ -3166,7 +3197,7 @@ function renderLogsTable(logs) {
         const isSent = l.status === 'sent';
         html += `
             <tr>
-                <td><span style="font-size:0.8rem; background:rgba(255,255,255,0.05); padding:2px 8px; border-radius:4px;">${escapeHtml(l.account_name || 'الرئيسي')}</span></td>
+                <td><span style="font-size:0.8rem; background:var(--color-paper-3); padding:2px 8px; border-radius:4px;">${escapeHtml(l.account_name || 'الرئيسي')}</span></td>
                 <td><strong>${escapeHtml(l.campaign_title || 'إرسال مباشر')}</strong></td>
                 <td>${escapeHtml(l.contact_name || 'بدون اسم')}</td>
                 <td dir="ltr" style="text-align:right;">${escapeHtml(l.phone)}</td>
@@ -3193,11 +3224,11 @@ function appendLiveLog(data) {
     if (!tbody) return;
 
     const tr = document.createElement('tr');
-    tr.style.backgroundColor = 'rgba(16, 185, 129, 0.08)';
+    tr.style.backgroundColor = 'var(--tint-success-soft)';
     const isSent = data.status === 'sent';
 
     tr.innerHTML = `
-        <td><span style="font-size:0.8rem; background:rgba(255,255,255,0.05); padding:2px 8px; border-radius:4px;">رقم #${data.accountId || 1}</span></td>
+        <td><span style="font-size:0.8rem; background:var(--color-paper-3); padding:2px 8px; border-radius:4px;">رقم #${data.accountId || 1}</span></td>
         <td><strong>حملة جارية</strong></td>
         <td>${escapeHtml(data.contactName || 'بدون اسم')}</td>
         <td dir="ltr" style="text-align:right;">${escapeHtml(data.phone)}</td>
@@ -3506,7 +3537,7 @@ function removeUploadedMedia(inputId, previewId, hiddenInputId, placeholderId) {
         placeholderEl.innerHTML = `
             <i class="fa-solid fa-cloud-arrow-up" style="font-size:1.6rem; color:var(--cyan); margin-bottom:6px;"></i>
             <div style="font-size:0.88rem; font-weight:600; color:var(--text-main);">انقر لاختيار صورة أو بنر عرض</div>
-            <div style="font-size:0.75rem; color:var(--text-muted); margin-top:2px;">يدعم صور JPG, PNG, WEBP وبنرات العروض مع نص توضيحي (Caption)</div>
+            <div style="font-size:0.75rem; color:var(--color-muted); margin-top:2px;">يدعم صور JPG, PNG, WEBP وبنرات العروض مع نص توضيحي (Caption)</div>
         `;
     }
 }
@@ -3605,7 +3636,7 @@ function runSafetyCalculator() {
     let delay = '15 - 25 ثانية';
     let batch = '15 رسالة';
     let rest = '10 دقائق';
-    let advice = '💡 نصيحة السلامة: قسّم الـ 70 رسالة على جولتين (35 الساعة 11:00 صباحاً و 35 الساعة 6:00 مساءً) لحماية الرقم بنسبة 100%. استخدم عبارة دعوة للرد في آخر الرسالة.';
+    let advice = 'نصيحة السلامة: قسّم الـ 70 رسالة على جولتين (35 الساعة 11:00 صباحاً و 35 الساعة 6:00 مساءً) لحماية الرقم بنسبة 100%. استخدم عبارة دعوة للرد في آخر الرسالة.';
 
     if (age === 'new') {
         dailyCap = '25 - 40 رسالة';
@@ -3622,7 +3653,7 @@ function runSafetyCalculator() {
     }
 
     if (contentType === 'image') {
-        advice += '<br>🖼️ <strong>ملاحظة الوسائط (الصور):</strong> محرك WHBot يغير البصمة الرقمية للصور تلقائياً (Unique Salt SHA-256) حتى لا تظهر نفس الصورة مكررة على سيرفرات واتساب.';
+        advice += '<br><strong>ملاحظة الوسائط (الصور):</strong> محرك WHBot يغير البصمة الرقمية للصور تلقائياً (Unique Salt SHA-256) حتى لا تظهر نفس الصورة مكررة على سيرفرات واتساب.';
     }
 
     capEl.textContent = dailyCap;
@@ -3860,7 +3891,7 @@ async function fetchCampaignReminders() {
                     lastChimedReminderId = `due_${nextCamp.id}`;
                     playChimeSound();
                     if ('Notification' in window && Notification.permission === 'granted') {
-                        new Notification(`🚨 موعد إطلاق الحملة: ${nextCamp.title}`, {
+                        new Notification(`موعد إطلاق الحملة: ${nextCamp.title}`, {
                             body: `حان موعد إرسال الحملة لفرع ${nextCamp.account_name || ''} الآن!`,
                             icon: '/favicon.ico'
                         });
@@ -3888,7 +3919,7 @@ async function fetchCampaignReminders() {
                 }
             } else {
                 badge.className = 'ticker-badge';
-                badgeText.textContent = '📅 الحملة القادمة';
+                badgeText.textContent = 'الحملة القادمة';
                 titleEl.textContent = nextCamp.title;
                 msgEl.textContent = `مجدولة في: ${new Date(nextCamp.scheduled_at).toLocaleDateString('ar-EG')} - ${new Date(nextCamp.scheduled_at).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })} للفرع (${nextCamp.account_name || 'الحالي'}).`;
                 if (runNowBtn) runNowBtn.style.display = 'none';
@@ -3896,7 +3927,7 @@ async function fetchCampaignReminders() {
         } else if (peakAlert && peakAlert.isPeak) {
             banner.style.display = 'block';
             badge.className = 'ticker-badge bg-emerald text-white';
-            badgeText.textContent = `🔔 ${peakAlert.badge}`;
+            badgeText.textContent = peakAlert.badge;
             titleEl.textContent = peakAlert.title;
             msgEl.textContent = peakAlert.message;
             if (runNowBtn) runNowBtn.style.display = 'none';
@@ -3983,7 +4014,7 @@ async function loadAutoReplies() {
                                     ${r.match_type === 'exact' ? 'تطابق تام' : 'يحتوي على'}
                                 </span>
                                 ${hasMedia ? '<span class="badge badge-cyan"><i class="fa-solid fa-image"></i> مرفق صورة</span>' : ''}
-                                ${r.is_active ? '<span class="badge badge-emerald">نشطة</span>' : '<span class="badge" style="background:#334155; color:#94a3b8;">متوقفة</span>'}
+                                ${r.is_active ? '<span class="badge badge-emerald">نشطة</span>' : '<span class="badge" style="background:var(--color-rule-strong); color:var(--color-muted);">متوقفة</span>'}
                             </div>
                             <div class="rule-keywords-row">
                                 <span class="text-muted text-sm" style="margin-left:6px;"><i class="fa-solid fa-key"></i> الكلمات:</span>
@@ -4180,10 +4211,10 @@ async function testAutoReplyPhrase() {
         if (data.success) {
             if (data.matched) {
                 resultBox.innerHTML = `
-                    <div style="color:#10b981; font-weight:700; margin-bottom:6px;">
+                    <div style="color:var(--color-success); font-weight:700; margin-bottom:6px;">
                         <i class="fa-solid fa-circle-check"></i> تطابقت بنجاح مع قاعدة: "${escapeHtml(data.ruleTitle)}"
                     </div>
-                    <div style="background:rgba(16,185,129,0.1); border-right:3px solid #10b981; padding:8px 12px; border-radius:4px; color:#fff;">
+                    <div style="background:var(--tint-success-soft); border-right:3px solid var(--color-success); padding:8px 12px; border-radius:4px; color:var(--color-ink);">
                         <strong>رد البوت على العميل:</strong><br>
                         ${escapeHtml(data.replyText)}
                         ${data.mediaPath ? '<br><small class="text-cyan"><i class="fa-solid fa-image"></i> + صورة مرفقة</small>' : ''}
@@ -4191,7 +4222,7 @@ async function testAutoReplyPhrase() {
                 `;
             } else {
                 resultBox.innerHTML = `
-                    <div style="color:#f59e0b; font-weight:700;">
+                    <div style="color:var(--color-warning); font-weight:700;">
                         <i class="fa-solid fa-circle-exclamation"></i> ${data.message}
                     </div>
                     <small class="text-muted">نصيحة: تأكد من إضافة الكلمة في حقل الكلمات المفتاحية لأي قاعدة من قواعد هذا الفرع.</small>
@@ -4259,6 +4290,7 @@ function renderInboxConversationsList(filteredList = null) {
         const timeStr = c.last_timestamp ? new Date(c.last_timestamp).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }) : '';
         const unreadBadge = Number(c.unread_count) > 0 ? `<span class="inbox-unread-badge">${c.unread_count}</span>` : '';
         const fromMeIcon = c.last_from_me ? '<i class="fa-solid fa-check-double text-emerald" style="font-size:11px; margin-left:3px;"></i> ' : '';
+        const preview = c.last_message || (c.last_media ? 'صورة مرفقة' : 'لا توجد معاينة للرسالة');
 
         html += `
             <div class="inbox-conv-item ${isActive ? 'active' : ''}" onclick="openInboxConversation('${escapeHtml(c.jid)}')">
@@ -4271,7 +4303,7 @@ function renderInboxConversationsList(filteredList = null) {
                         <span class="inbox-conv-time">${timeStr}</span>
                     </div>
                     <div class="inbox-conv-footer">
-                        <span class="inbox-conv-msg">${fromMeIcon}${escapeHtml(c.last_message || 'صورة مرفقة')}</span>
+                        <span class="inbox-conv-msg">${fromMeIcon}${escapeHtml(preview)}</span>
                         ${unreadBadge}
                     </div>
                 </div>
@@ -4353,12 +4385,17 @@ function renderInboxMessages(messages) {
         const isMe = Boolean(m.from_me);
         const timeStr = m.timestamp ? new Date(m.timestamp).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }) : '';
         const mediaImg = m.media_path ? `<img src="${m.media_path.startsWith('/') ? m.media_path : '/' + m.media_path}" class="chat-media-img" onclick="window.open(this.src, '_blank')">` : '';
+        const messageText = escapeHtml(m.message_text || (m.media_path ? '' : 'رسالة بدون نص'))
+            .replace(/\*(.+?)\*/g, '<strong>$1</strong>')
+            .replace(/_(.+?)_/g, '<em>$1</em>')
+            .replace(/~(.+?)~/g, '<s>$1</s>')
+            .replace(/https?:\/\/[^\s<]+/g, (url) => `<a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>`);
 
         html += `
             <div class="chat-msg ${isMe ? 'chat-msg-outbound' : 'chat-msg-inbound'}">
                 <div class="chat-bubble">
                     ${mediaImg}
-                    ${escapeHtml(m.message_text)}
+                    <div class="chat-message-text">${messageText}</div>
                     <div class="chat-meta">
                         <span>${timeStr}</span>
                         ${isMe ? '<i class="fa-solid fa-check-double text-white"></i>' : ''}
@@ -4369,7 +4406,12 @@ function renderInboxMessages(messages) {
     });
 
     stream.innerHTML = html;
-    stream.scrollTop = stream.scrollHeight;
+    requestAnimationFrame(() => {
+        stream.scrollTop = stream.scrollHeight;
+        requestAnimationFrame(() => {
+            stream.scrollTop = stream.scrollHeight;
+        });
+    });
 }
 
 function insertQuickReply(text) {
@@ -4524,4 +4566,3 @@ function initInboxSocketListener() {
         loadInboxConversations();
     });
 }
-

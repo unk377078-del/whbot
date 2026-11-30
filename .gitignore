@@ -24,3 +24,16 @@ yarn-debug.log*
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Backups (contain database + WhatsApp sessions)
+data/backups/
+
+# Desktop build output
+release/
+
+# Local dev / tooling artifacts
+.tmp-server.pid
+.tmp-server.log
+.hallmark/
+.cloud-attachments/
+.freebuff/

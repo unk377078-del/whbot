@@ -1,22 +1,52 @@
+// Campaign schedules are stored in local time; pin the timezone explicitly so
+// moving the machine or changing the OS clock setting cannot shift sends.
+process.env.TZ = process.env.TZ || 'Africa/Cairo';
+
 const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
-const cors = require('cors');
 const path = require('path');
 const fs = require('fs');
 const xlsx = require('xlsx');
 const multer = require('multer');
 
 const db = require('./database');
+const licensing = require('./licensing');
 const whatsappService = require('./whatsapp');
 const schedulerService = require('./scheduler');
+const system = require('./system');
+const insights = require('./insights');
+const chatHistory = require('./chatHistory');
+const aiBot = require('./aiBot');
+const { createRateLimiter } = require('./rateLimit');
 const PolymorphicEngine = require('./polymorphicEngine');
+
+const PORT = Number(process.env.PORT) || 3000;
+// Loopback only by default: the dashboard has no login, so it must not answer
+// other machines on the LAN. Override with HOST=0.0.0.0 deliberately.
+const HOST = process.env.HOST || '127.0.0.1';
+
+const ALLOWED_ORIGINS = new Set([
+    `http://127.0.0.1:${PORT}`,
+    `http://localhost:${PORT}`,
+    `http://[::1]:${PORT}`,
+    ...(process.env.APP_ORIGIN ? [String(process.env.APP_ORIGIN).replace(/\/$/, '')] : [])
+]);
+
+function isAllowedOrigin(origin) {
+    if (!origin) return true;
+    try {
+        return ALLOWED_ORIGINS.has(String(origin).replace(/\/$/, ''));
+    } catch (err) {
+        return false;
+    }
+}
 
 const app = express();
 const server = http.createServer(app);
 const io = new Server(server, {
     cors: {
-        origin: '*',
+        origin: (origin, callback) => callback(null, isAllowedOrigin(origin)),
         methods: ['GET', 'POST']
     }
 });
@@ -25,7 +55,7 @@ whatsappService.setSocketIO(io);
 schedulerService.setSocketIO(io);
 
 // Uploads configuration
-const uploadsDir = path.join(__dirname, '..', 'data', 'uploads');
+const uploadsDir = path.join(require('./dataDir'), 'uploads');
 if (!fs.existsSync(uploadsDir)) {
     fs.mkdirSync(uploadsDir, { recursive: true });
 }
@@ -41,27 +71,289 @@ const storage = multer.diskStorage({
     }
 });
 
+const ALLOWED_UPLOAD_EXTENSIONS = new Set([
+    '.jpg', '.jpeg', '.png', '.webp', '.gif',
+    '.mp4', '.mov', '.mkv',
+    '.mp3', '.ogg', '.opus', '.m4a', '.aac', '.wav',
+    '.pdf', '.doc', '.docx', '.xls', '.xlsx', '.csv', '.txt', '.vcf'
+]);
+
+function uploadFileFilter(req, file, cb) {
+    const ext = path.extname(file.originalname || '').toLowerCase();
+    if (!ALLOWED_UPLOAD_EXTENSIONS.has(ext)) {
+        const err = new Error('نوع الملف غير مدعوم. المسموح: صور، فيديو، صوت، أو مستندات (PDF/Word/Excel/CSV).');
+        err.statusCode = 400;
+        return cb(err);
+    }
+    cb(null, true);
+}
+
 const upload = multer({
     storage,
-    limits: { fileSize: 30 * 1024 * 1024 } // 30 MB max
+    fileFilter: uploadFileFilter,
+    limits: { fileSize: 30 * 1024 * 1024, files: 1 } // 30 MB max, single file
 });
 
 // Middleware
-app.use(cors());
+app.disable('x-powered-by');
+
+// Same-machine only: reject cross-origin browser calls and non-JSON bodies
+// from unknown pages. This closes the CSRF hole left by an open CORS policy.
+app.use((req, res, next) => {
+    const origin = req.headers.origin;
+    if (origin) {
+        if (!isAllowedOrigin(origin)) {
+            return res.status(403).json({
+                success: false,
+                code: 'ORIGIN_FORBIDDEN',
+                error: 'تم رفض الطلب لأنه صادر من مصدر غير مسموح به.'
+            });
+        }
+        res.setHeader('Access-Control-Allow-Origin', origin);
+        res.setHeader('Vary', 'Origin');
+        res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
+        res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Admin-Token, X-Requested-With');
+        res.setHeader('Access-Control-Max-Age', '600');
+    }
+    if (req.method === 'OPTIONS') return res.sendStatus(204);
+    next();
+});
+
 app.use(express.json({ limit: '20mb' }));
 app.use(express.urlencoded({ extended: true, limit: '20mb' }));
 app.use(express.static(path.join(__dirname, '..', 'public')));
 app.use('/uploads', express.static(uploadsDir));
 
 io.on('connection', (socket) => {
-    socket.emit('all_accounts_status', whatsappService.getAllStatuses());
-    socket.emit('analytics_data', db.getDetailedAnalytics());
+    const lic = licensing.getLicenseStatus();
+    socket.emit('license_status_changed', lic);
+    if (lic.active) {
+        socket.emit('all_accounts_status', whatsappService.getAllStatuses());
+        socket.emit('analytics_data', db.getDetailedAnalytics());
+    }
+});
+
+// Abuse guards for the few endpoints that accept secrets.
+const activationLimiter = createRateLimiter({
+    windowMs: 15 * 60 * 1000,
+    max: 10,
+    message: 'محاولات تفعيل كثيرة جداً. انتظر 15 دقيقة قبل المحاولة مرة أخرى.'
+});
+const adminLoginLimiter = createRateLimiter({
+    windowMs: 15 * 60 * 1000,
+    max: 5,
+    message: 'محاولات دخول كثيرة إلى لوحة الإدارة. انتظر 15 دقيقة.'
+});
+const adminSetupLimiter = createRateLimiter({
+    windowMs: 60 * 60 * 1000,
+    max: 3,
+    message: 'تم تجاوز عدد محاولات إعداد لوحة الإدارة. انتظر ساعة.'
+});
+const uploadLimiter = createRateLimiter({
+    windowMs: 60 * 1000,
+    max: 20,
+    message: 'تم رفع عدد كبير من الملفات في وقت قصير. انتظر دقيقة.'
+});
+
+// ================= LICENSE & PACKAGES API =================
+function requireAdminToken(req, res, next) {
+    const token = req.headers['x-admin-token'] || '';
+    if (!licensing.verifyAdminSessionToken(token)) {
+        return res.status(401).json({ success: false, code: 'ADMIN_UNAUTHORIZED', error: 'انتهت جلسة الإدارة أو كلمة المرور غير صحيحة' });
+    }
+    next();
+}
+
+app.get('/api/license/status', (req, res) => {
+    try {
+        const license = licensing.getLicenseStatus();
+        const packages = licensing.listPackages(true);
+        res.json({ success: true, license, packages });
+    } catch (err) {
+        res.status(500).json({ success: false, error: err.message });
+    }
+});
+
+app.get('/api/license/packages', (req, res) => {
+    try {
+        res.json({ success: true, packages: licensing.listPackages(true) });
+    } catch (err) {
+        res.status(500).json({ success: false, error: err.message });
+    }
+});
+
+app.post('/api/license/activate', activationLimiter, async (req, res) => {
+    try {
+        const { code } = req.body || {};
+        const license = await licensing.activateCodeRemotely(code);
+        io.emit('license_status_changed', license);
+        setTimeout(() => {
+            whatsappService.autoConnectAll();
+        }, 400);
+        res.json({ success: true, license });
+    } catch (err) {
+        res.status(400).json({ success: false, error: err.message });
+    }
+});
+
+app.post('/api/license/admin/setup', adminSetupLimiter, (req, res) => {
+    try {
+        const { pin } = req.body || {};
+        const token = licensing.setupAdminPin(pin);
+        res.json({ success: true, token });
+    } catch (err) {
+        res.status(400).json({ success: false, error: err.message });
+    }
+});
+
+app.post('/api/license/admin/login', adminLoginLimiter, (req, res) => {
+    try {
+        const { pin } = req.body || {};
+        if (!licensing.isAdminConfigured()) {
+            return res.status(400).json({ success: false, code: 'ADMIN_NOT_CONFIGURED', error: 'يرجى تعيين كلمة مرور الإدارة أولاً.' });
+        }
+        if (!licensing.verifyAdminPin(pin)) {
+            return res.status(401).json({ success: false, error: 'كلمة مرور الإدارة غير صحيحة.' });
+        }
+        const token = licensing.createAdminSessionToken();
+        res.json({ success: true, token });
+    } catch (err) {
+        res.status(500).json({ success: false, error: err.message });
+    }
+});
+
+app.get('/api/license/admin/overview', requireAdminToken, (req, res) => {
+    try {
+        res.json({
+            success: true,
+            license: licensing.getLicenseStatus(),
+            packages: licensing.listPackages(false),
+            codes: licensing.listActivationCodes(150),
+            events: licensing.listLicenseEvents(50)
+        });
+    } catch (err) {
+        res.status(500).json({ success: false, error: err.message });
+    }
+});
+
+app.post('/api/license/admin/packages', requireAdminToken, (req, res) => {
+    try {
+        const pkg = licensing.createPackage(req.body || {});
+        res.json({ success: true, package: pkg });
+    } catch (err) {
+        res.status(400).json({ success: false, error: err.message });
+    }
+});
+
+app.put('/api/license/admin/packages/:id', requireAdminToken, (req, res) => {
+    try {
+        const pkg = licensing.updatePackage(Number(req.params.id), req.body || {});
+        res.json({ success: true, package: pkg });
+    } catch (err) {
+        res.status(400).json({ success: false, error: err.message });
+    }
+});
+
+app.delete('/api/license/admin/packages/:id', requireAdminToken, (req, res) => {
+    try {
+        licensing.deletePackage(Number(req.params.id));
+        res.json({ success: true });
+    } catch (err) {
+        res.status(400).json({ success: false, error: err.message });
+    }
+});
+
+app.post('/api/license/admin/codes/generate', requireAdminToken, (req, res) => {
+    try {
+        const codes = licensing.generateCodesForPackage(req.body || {});
+        res.json({ success: true, codes });
+    } catch (err) {
+        res.status(400).json({ success: false, error: err.message });
+    }
+});
+
+app.post('/api/license/admin/codes/:id/revoke', requireAdminToken, (req, res) => {
+    try {
+        licensing.revokeActivationCode(Number(req.params.id));
+        res.json({ success: true });
+    } catch (err) {
+        res.status(400).json({ success: false, error: err.message });
+    }
+});
+
+// ================= SYSTEM / BACKUP API =================
+// Available even when the license is inactive: backups and health checks are
+// exactly what an expired install needs.
+app.get('/api/system/status', async (req, res, next) => {
+    try {
+        const status = await system.getStatus();
+        status.license = licensing.getLicenseStatus();
+        res.json({ success: true, status });
+    } catch (err) {
+        next(err);
+    }
+});
+
+app.get('/api/system/backups', (req, res) => {
+    try {
+        res.json({ success: true, backups: system.listBackups().reverse(), keep: system.KEEP_BACKUPS });
+    } catch (err) {
+        res.status(500).json({ success: false, error: err.message });
+    }
+});
+
+app.post('/api/system/backup', async (req, res, next) => {
+    try {
+        const backup = await system.createBackup({ reason: 'manual' });
+        res.json({ success: true, backup });
+    } catch (err) {
+        next(err);
+    }
+});
+
+app.post('/api/system/cleanup', (req, res) => {
+    try {
+        const result = system.cleanup({ logRetentionDays: req.body?.logRetentionDays });
+        res.json({ success: true, result });
+    } catch (err) {
+        res.status(500).json({ success: false, error: err.message });
+    }
+});
+
+app.put('/api/system/settings', (req, res) => {
+    try {
+        const days = Number(req.body?.logRetentionDays);
+        if (!Number.isFinite(days) || days < 7 || days > 3650) {
+            return res.status(400).json({ success: false, error: 'مدة الاحتفاظ بالسجل يجب أن تكون بين 7 و 3650 يوماً.' });
+        }
+        db.setSetting('log_retention_days', String(Math.round(days)));
+        res.json({ success: true, logRetentionDays: Math.round(days) });
+    } catch (err) {
+        res.status(500).json({ success: false, error: err.message });
+    }
+});
+
+// Enforce active license on all CRM API routes
+app.use('/api', (req, res, next) => {
+    if (req.path.startsWith('/license')) return next();
+    const lic = licensing.getLicenseStatus();
+    if (!lic.active) {
+        return res.status(403).json({
+            success: false,
+            code: lic.status === 'expired' ? 'LICENSE_EXPIRED' : 'LICENSE_REQUIRED',
+            error: lic.status === 'expired'
+                ? 'انتهت مدة الاشتراك الشهرية. يرجى إدخال كود تفعيل جديد للمتابعة.'
+                : 'البرنامج غير مفعّل. يرجى إدخال كود التفعيل للبدء.',
+            license: lic
+        });
+    }
+    next();
 });
 
 // ================= API ROUTES =================
 
 // File Upload endpoint
-app.post('/api/upload', upload.single('media'), (req, res) => {
+app.post('/api/upload', uploadLimiter, upload.single('media'), (req, res) => {
     try {
         if (!req.file) {
             return res.status(400).json({ success: false, error: 'لم يتم استلام أي ملف' });
@@ -74,7 +366,8 @@ app.post('/api/upload', upload.single('media'), (req, res) => {
             url: `/uploads/${req.file.filename}`
         });
     } catch (err) {
-        res.status(500).json({ success: false, error: err.message });
+        const status = err.code === 'LIMIT_FILE_SIZE' ? 413 : (err.statusCode || 400);
+        res.status(status).json({ success: false, error: err.message });
     }
 });
 
@@ -122,13 +415,18 @@ app.post('/api/accounts', async (req, res) => {
         const { name } = req.body;
         if (!name) return res.status(400).json({ success: false, error: 'اسم الرقم/الحساب مطلوب' });
 
+        const license = licensing.assertCanAddAccount();
         const account = db.createAccount(name);
         // Connect immediately to generate QR code
-        setTimeout(() => whatsappService.connectAccount(account.id), 500);
+        setTimeout(() => {
+            whatsappService.connectAccount(account.id).catch(err => {
+                console.log(`[Account #${account.id}] Initial connect note:`, err.message);
+            });
+        }, 500);
 
-        res.json({ success: true, account });
+        res.json({ success: true, account, license: licensing.getLicenseStatus() });
     } catch (err) {
-        res.status(500).json({ success: false, error: err.message });
+        res.status(err.statusCode || 500).json({ success: false, code: err.code, error: err.message });
     }
 });
 
@@ -159,7 +457,7 @@ app.post('/api/accounts/:id/connect', async (req, res) => {
         const status = await whatsappService.connectAccount(req.params.id, force);
         res.json({ success: true, status });
     } catch (err) {
-        res.status(500).json({ success: false, error: err.message });
+        res.status(err.statusCode || 500).json({ success: false, code: err.code, error: err.message });
     }
 });
 
@@ -790,23 +1088,23 @@ app.get('/api/campaigns/reminders', (req, res) => {
 });
 
 // 10. Auto-Replies (Chatbot per branch)
-app.get('/api/auto-replies', (req, res) => {
+app.get('/api/auto-replies', async (req, res) => {
     try {
         const accountId = req.query.accountId || 1;
-        const rules = db.getAutoReplies(accountId);
+        const rules = await db.getAutoReplies(accountId);
         res.json({ success: true, rules });
     } catch (err) {
         res.status(500).json({ success: false, error: err.message });
     }
 });
 
-app.post('/api/auto-replies', (req, res) => {
+app.post('/api/auto-replies', async (req, res) => {
     try {
         const { account_id, title, keywords, reply_text, media_path, match_type, is_active } = req.body;
         if (!title || !keywords || !reply_text) {
             return res.status(400).json({ success: false, error: 'العنوان والكلمات المفتاحية ونص الرد مطلوبة' });
         }
-        const id = db.createAutoReply({
+        const id = await db.createAutoReply({
             account_id: account_id || 1,
             title,
             keywords,
@@ -821,10 +1119,10 @@ app.post('/api/auto-replies', (req, res) => {
     }
 });
 
-app.put('/api/auto-replies/:id', (req, res) => {
+app.put('/api/auto-replies/:id', async (req, res) => {
     try {
         const { title, keywords, reply_text, media_path, match_type, is_active } = req.body;
-        db.updateAutoReply(Number(req.params.id), {
+        await db.updateAutoReply(Number(req.params.id), {
             title,
             keywords,
             reply_text,
@@ -838,30 +1136,30 @@ app.put('/api/auto-replies/:id', (req, res) => {
     }
 });
 
-app.post('/api/auto-replies/:id/toggle', (req, res) => {
+app.post('/api/auto-replies/:id/toggle', async (req, res) => {
     try {
-        db.toggleAutoReplyActive(Number(req.params.id));
+        await db.toggleAutoReplyActive(Number(req.params.id));
         res.json({ success: true });
     } catch (err) {
         res.status(500).json({ success: false, error: err.message });
     }
 });
 
-app.delete('/api/auto-replies/:id', (req, res) => {
+app.delete('/api/auto-replies/:id', async (req, res) => {
     try {
-        db.deleteAutoReply(Number(req.params.id));
+        await db.deleteAutoReply(Number(req.params.id));
         res.json({ success: true });
     } catch (err) {
         res.status(500).json({ success: false, error: err.message });
     }
 });
 
-app.post('/api/auto-replies/test-match', (req, res) => {
+app.post('/api/auto-replies/test-match', async (req, res) => {
     try {
         const { account_id, message } = req.body;
         if (!message) return res.status(400).json({ success: false, error: 'نص الرسالة مطلوب للاختبار' });
 
-        const rules = db.getActiveAutoRepliesForAccount(account_id || 1);
+        const rules = await db.getActiveAutoRepliesForAccount(account_id || 1);
         const norm = message.trim().toLowerCase();
         let matchedRule = null;
 
@@ -972,16 +1270,161 @@ app.post('/api/inbox/send', async (req, res) => {
     }
 });
 
-const PORT = process.env.PORT || 3000;
+// 12. Customer insights (product lines, inactivity, best customers)
+app.use(insights.router);
+insights.ensureSchema();
 
-server.listen(PORT, () => {
-    console.log(`=======================================================`);
-    console.log(`🚀 WHBot Multi-Account CRM Server running on port ${PORT}`);
-    console.log(`=======================================================`);
-    schedulerService.start();
+// 12b. Reading real chat history (initial sync + on-demand backfill)
+app.use(chatHistory.router);
+chatHistory.ensureSchema();
+
+// 13. AI assistant settings & dry-run tester (never sends a message)
+const aiBotLimiter = createRateLimiter({
+    windowMs: 60_000,
+    max: 12,
+    message: 'محاولات كثيرة على المساعد الذكي. انتظر دقيقة.'
 });
 
-// Auto-connect accounts on startup
-setTimeout(() => {
-    whatsappService.autoConnectAll();
-}, 1500);
+app.get('/api/ai-bot', (req, res) => {
+    try {
+        res.json({ success: true, config: aiBot.getPublicConfig(), pending: aiBot.pendingCount() });
+    } catch (err) {
+        res.status(500).json({ success: false, error: err.message });
+    }
+});
+
+app.post('/api/ai-bot', (req, res) => {
+    try {
+        const config = aiBot.saveConfig(req.body || {});
+        res.json({ success: true, config });
+    } catch (err) {
+        res.status(err.statusCode || 500).json({ success: false, error: err.message });
+    }
+});
+
+app.post('/api/ai-bot/test', aiBotLimiter, async (req, res) => {
+    try {
+        const result = await aiBot.testReply((req.body || {}).message);
+        res.json({ success: true, ...result });
+    } catch (err) {
+        res.status(err.statusCode || 500).json({ success: false, error: err.message });
+    }
+});
+
+// ================= FALLBACKS & ERROR HANDLING =================
+app.use('/api', (req, res) => {
+    res.status(404).json({ success: false, code: 'NOT_FOUND', error: 'المسار المطلوب غير موجود.' });
+});
+
+app.use((req, res) => {
+    res.status(404).type('text').send('الصفحة غير موجودة');
+});
+
+// Logs server faults with the route that produced them instead of dropping the
+// socket or leaking a stack trace to the dashboard.
+app.use((err, req, res, next) => {
+    const status = err.statusCode || err.status || 500;
+    if (status >= 500) {
+        console.error(`[API Error] ${req.method} ${req.originalUrl}:`, err);
+    }
+    if (res.headersSent) return next(err);
+    res.status(status).json({
+        success: false,
+        code: err.code || (status >= 500 ? 'INTERNAL_ERROR' : 'BAD_REQUEST'),
+        error: status >= 500
+            ? 'حدث خطأ غير متوقع في الخادم. راجع سجل التشغيل.'
+            : (err.message || 'طلب غير صالح.')
+    });
+});
+
+server.listen(PORT, HOST, () => {
+    console.log(`=======================================================`);
+    console.log(`🚀 WHBot Multi-Account CRM Server running on http://${HOST}:${PORT}`);
+    console.log(`=======================================================`);
+    schedulerService.start();
+    system.start();
+
+    let lastLicenseState = null;
+    const syncLicense = async () => {
+        try {
+            if (licensing.remoteLicense.isConfigured()) {
+                await licensing.remoteLicense.sync(
+                    licensing.getStoredLicenseCode(),
+                    licensing.getMachineFingerprint()
+                );
+            }
+
+            const justExpired = licensing.expireElapsedLicenses();
+            const currentLicense = licensing.getLicenseStatus();
+            const previousActive = Boolean(lastLicenseState && lastLicenseState.active);
+            const becameActive = !previousActive && currentLicense.active;
+            if ((justExpired || (previousActive && !currentLicense.active)) && !currentLicense.active) {
+                console.warn('[License Watcher] License inactive. Locking sessions until verified again.');
+                for (const campId of schedulerService.activeCampaignJobs.keys()) {
+                    schedulerService.pauseCampaign(campId);
+                }
+                whatsappService.disconnectAllWithoutLogout();
+            }
+
+            const stateKey = `${currentLicense.active}:${currentLicense.status}:${currentLicense.expiresAt || ''}`;
+            if (!lastLicenseState || lastLicenseState.key !== stateKey) {
+                io.emit('license_status_changed', currentLicense);
+            }
+            lastLicenseState = { active: currentLicense.active, key: stateKey };
+
+            if (becameActive) {
+                whatsappService.autoConnectAll();
+            }
+        } catch (err) {
+            console.error('[License Watcher] Error:', err.message);
+        }
+    };
+
+    syncLicense();
+    setInterval(syncLicense, licensing.remoteLicense.CHECK_INTERVAL_MS);
+});
+
+// ================= SHUTDOWN =================
+let shuttingDown = false;
+
+function shutdown(signal, exitCode = 0) {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    console.log(`\n[Shutdown] ${signal} received. Closing WhatsApp sessions, server and database...`);
+
+    let finished = false;
+    const finish = (code) => {
+        if (finished) return;
+        finished = true;
+        try {
+            db.db.close();
+        } catch (err) {
+            // already closed
+        }
+        console.log('[Shutdown] Goodbye.');
+        process.exit(code);
+    };
+
+    try {
+        // Ends sockets without logging out so the saved session survives a restart.
+        whatsappService.disconnectAllWithoutLogout();
+    } catch (err) {
+        console.error('[Shutdown] Could not close WhatsApp sessions:', err.message);
+    }
+    try {
+        io.close();
+    } catch (err) { /* ignore */ }
+
+    server.close(() => finish(exitCode));
+    setTimeout(() => finish(exitCode), 6000).unref();
+}
+
+process.on('SIGINT', () => shutdown('SIGINT'));
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('unhandledRejection', (reason) => {
+    console.error('[UnhandledRejection]', reason && reason.stack ? reason.stack : reason);
+});
+process.on('uncaughtException', (err) => {
+    console.error('[UncaughtException]', err && err.stack ? err.stack : err);
+    setImmediate(() => shutdown('uncaughtException', 1));
+});

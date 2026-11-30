@@ -3,22 +3,77 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script>
+        // Apply saved display preferences before first paint (no theme flash).
+        (function () {
+            try {
+                var theme = localStorage.getItem('whbot.theme');
+                if (theme !== 'dark' && theme !== 'light') {
+                    theme = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+                }
+                document.documentElement.dataset.theme = theme;
+                if (localStorage.getItem('whbot.density') === 'compact') {
+                    document.documentElement.dataset.density = 'compact';
+                }
+            } catch (e) {
+                document.documentElement.dataset.theme = 'light';
+            }
+        })();
+    </script>
     <title>WHBot Pro - نظام إدارة حسابات وحملات الواتساب وتصنيف العملاء</title>
-    <!-- Google Fonts: Cairo -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-    <!-- Font Awesome 6.5 -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-    <!-- SheetJS for Excel -->
-    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <!-- Cairo (self-hosted: works fully offline) -->
+    <link rel="stylesheet" href="/vendor/fonts/cairo.css">
+    <!-- Font Awesome 6.5 (self-hosted: works fully offline) -->
+    <link rel="stylesheet" href="/vendor/fontawesome/css/all.min.css">
+    <!-- SheetJS for Excel (self-hosted copy of the same 0.18.5 build) -->
+    <script src="/vendor/xlsx/xlsx.full.min.js"></script>
     <!-- Socket.io -->
     <script src="/socket.io/socket.io.js"></script>
     <!-- Chart.js for Interactive Visual Analytics -->
     <script src="/js/chart.min.js"></script>
     <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="/css/paper.css">
+    <link rel="stylesheet" href="/css/ui.css">
+    <link rel="stylesheet" href="/css/system.css">
+    <link rel="stylesheet" href="/css/insights.css">
+    <link rel="stylesheet" href="/css/license.css">
 </head>
 <body>
+    <a href="#mainContent" class="skip-link">تخطي إلى المحتوى الرئيسي</a>
+    <main id="licenseGateway" role="dialog" aria-modal="true" aria-labelledby="gatewayTitle">
+        <div class="gateway-wrap">
+            <header class="gateway-brand">
+                <div class="gateway-logo" aria-hidden="true"><i class="fa-brands fa-whatsapp"></i></div>
+                <h1 id="gatewayTitle">WHBot <span>Pro</span></h1>
+                <p>أدخل كود التفعيل للمتابعة إلى البرنامج</p>
+            </header>
+
+            <section class="gateway-card">
+                <h2 class="gateway-card-title">تفعيل البرنامج</h2>
+                <p class="gateway-card-sub">اكتب كود التفعيل الذي حصلت عليه، وسيتم التحقق منه مباشرة.</p>
+
+                <form id="licenseActivationForm" novalidate>
+                    <div class="gateway-code-field">
+                        <label for="gatewayCodeInput">كود التفعيل</label>
+                        <div class="gateway-input-wrap">
+                            <i class="fa-solid fa-key" aria-hidden="true"></i>
+                            <input id="gatewayCodeInput" name="code" type="text" placeholder="XXXX-XXXX-XXXX-XXXX"
+                                autocomplete="off" autocapitalize="characters" spellcheck="false"
+                                maxlength="120" required aria-describedby="gatewayAlert">
+                        </div>
+                    </div>
+
+                    <div id="gatewayAlert" class="gateway-alert" role="status" aria-live="polite"></div>
+                    <button id="gatewayActivateButton" class="gateway-btn gateway-btn-primary" type="submit">
+                        <span class="gateway-spinner" aria-hidden="true"></span>
+                        <i class="fa-solid fa-unlock-keyhole gateway-submit-icon" aria-hidden="true"></i>
+                        <span class="gateway-submit-label">تفعيل ومتابعة</span>
+                    </button>
+                </form>
+            </section>
+        </div>
+    </main>
+
     <div class="app-layout">
         <!-- Sidebar Navigation -->
         <aside class="sidebar">
@@ -44,7 +99,7 @@
                             <span class="branch-dot online" id="branchBtnDot"></span>
                             <div class="branch-btn-info">
                                 <span class="branch-btn-name" id="branchBtnName">جاري التحميل...</span>
-                                <span class="branch-btn-phone" id="branchBtnPhone" dir="ltr"><i class="fa-solid fa-mobile-screen"></i> <span>--</span></span>
+                                <span class="branch-btn-phone" id="branchBtnPhone" dir="ltr"><i class="fa-solid fa-mobile-screen phone-icon"></i> <span>--</span></span>
                             </div>
                         </div>
                         <i class="fa-solid fa-chevron-down branch-chevron" id="branchChevron"></i>
@@ -58,7 +113,7 @@
                     </select>
                 </div>
                 <div class="branch-mini-info" id="sidebarBranchMiniInfo">
-                    <span id="sidebarBranchPhone" class="sidebar-branch-phone" dir="ltr"><i class="fa-solid fa-mobile-screen"></i> <span>--</span></span>
+                    <span id="sidebarBranchPhone" class="sidebar-branch-phone" dir="ltr"><i class="fa-solid fa-mobile-screen phone-icon"></i> <span>--</span></span>
                     <span class="branch-safe-quota" id="sidebarBranchQuota" title="الرصيد الآمن المتبقي اليوم"><i class="fa-solid fa-shield-halved"></i> <span>الرصيد: --</span></span>
                 </div>
             </div>
@@ -77,6 +132,16 @@
                     <i class="fa-solid fa-inbox"></i>
                     <span>المحادثات والرسائل المباشرة</span>
                     <span class="badge-count" id="navInboxCount">0</span>
+                </a>
+                <a href="#insights" class="nav-item" data-tab="insights">
+                    <i class="fa-solid fa-users-viewfinder"></i>
+                    <span>العملاء والتحليلات الذكية</span>
+                    <span class="badge-count" id="navInactiveCount" title="عملاء خاملون">0</span>
+                </a>
+                <a href="#conversations" class="nav-item" data-tab="conversations">
+                    <i class="fa-solid fa-comment-dots"></i>
+                    <span>المحادثات المحفوظة</span>
+                    <span class="badge-count" id="navConversationsCount">0</span>
                 </a>
                 <a href="#autoreply" class="nav-item" data-tab="autoreply">
                     <i class="fa-solid fa-robot"></i>
@@ -112,7 +177,12 @@
                 <a href="#guide" class="nav-item" data-tab="guide">
                     <i class="fa-solid fa-shield-halved text-emerald"></i>
                     <span>دليل العمل ومكافحة الحظر</span>
-                    <span class="badge" style="background:rgba(16,185,129,0.2); color:#10b981; font-size:0.7rem; padding:2px 6px; border-radius:4px; font-weight:700;">دليل الأمان</span>
+                    <span class="badge badge-success">دليل الأمان</span>
+                </a>
+                <a href="#system" class="nav-item" data-tab="system">
+                    <i class="fa-solid fa-server"></i>
+                    <span>النظام والنسخ الاحتياطي</span>
+                    <span class="badge-count" id="navSystemAlerts" title="تنبيهات تحتاج انتباهك">0</span>
                 </a>
             </nav>
 
@@ -125,7 +195,28 @@
         </aside>
 
         <!-- Main Content Area -->
-        <main class="main-content">
+        <main class="main-content" id="mainContent" tabindex="-1">
+            <div id="connAlertStrip" class="conn-strip" role="status" aria-live="polite">
+                <div class="conn-strip-text">
+                    <i class="fa-solid fa-plug-circle-xmark" aria-hidden="true"></i>
+                    <span id="connAlertText"></span>
+                </div>
+                <button class="btn btn-sm btn-outline" onclick="switchTab('accounts')">إدارة الاتصال</button>
+            </div>
+
+            <div id="printHeader" class="print-only print-header">
+                <div class="print-brand">WHBot Pro</div>
+                <div class="print-title" id="printDocTitle"></div>
+                <div class="print-meta" id="printDocMeta"></div>
+            </div>
+
+            <div id="licenseWarningBar" role="status" aria-live="polite">
+                <div class="license-warning-copy">
+                    <i class="fa-solid fa-hourglass-half" aria-hidden="true"></i>
+                    <span id="licenseTimeRemaining">جارٍ التحقق من مدة التفعيل...</span>
+                </div>
+            </div>
+
             <!-- Topbar with WhatsApp Live Profile Badge -->
             <header class="topbar">
                 <div class="topbar-info">
@@ -164,6 +255,18 @@
                     <button class="btn btn-secondary btn-icon" onclick="refreshCurrentTab()" title="تحديث البيانات">
                         <i class="fa-solid fa-rotate-right"></i>
                     </button>
+                    <div class="topbar-settings" role="group" aria-label="تفضيلات العرض">
+                        <button type="button" class="pref-btn" id="themeToggleBtn" onclick="toggleTheme()" title="تبديل الوضع الليلي" aria-label="تبديل الوضع الليلي">
+                            <i class="fa-solid fa-moon theme-icon-light" aria-hidden="true"></i>
+                            <i class="fa-solid fa-sun theme-icon-dark" aria-hidden="true"></i>
+                        </button>
+                        <button type="button" class="pref-btn" id="densityToggleBtn" onclick="toggleDensity()" title="كثافة العرض: مريح / مضغوط" aria-label="كثافة العرض" aria-pressed="false">
+                            <i class="fa-solid fa-bars-staggered" aria-hidden="true"></i>
+                        </button>
+                        <button type="button" class="pref-btn" onclick="printActiveTab()" title="طباعة الصفحة الحالية أو حفظها PDF" aria-label="طباعة أو حفظ PDF">
+                            <i class="fa-solid fa-print" aria-hidden="true"></i>
+                        </button>
+                    </div>
                 </div>
             </header>
 
@@ -348,8 +451,8 @@
                         </div>
                         <div class="delivery-metrics">
                             <div class="metric-row">
-                                <span>نظام التنويع التلقائي (Spintax & Zero-Width):</span>
-                                <span class="badge-success">مفعل لحماية الرقم</span>
+                                <span>تنويع الرسائل (Spintax):</span>
+                                <span class="badge-success">مفعل</span>
                             </div>
                             <div class="metric-row">
                                 <span>فترات الراحة بين الدفعات (Cool-Down):</span>
@@ -378,8 +481,8 @@
                         </div>
 
                         <div id="commonErrorsBox" class="mt-3" style="display:none;">
-                            <h4 style="font-size:0.85rem; color:#ef4444; margin-bottom:6px;">أسباب عدم وصول بعض الرسائل:</h4>
-                            <div id="commonErrorsList" style="font-size:0.8rem; color:#94a3b8;"></div>
+                            <h4 style="font-size:0.85rem; color:var(--color-error); margin-bottom:6px;">أسباب عدم وصول بعض الرسائل:</h4>
+                            <div id="commonErrorsList" style="font-size:0.8rem; color:var(--color-muted);"></div>
                         </div>
                     </div>
                 </div>
@@ -475,10 +578,10 @@
 
                             <!-- Quick Reply Chips -->
                             <div class="inbox-quick-chips">
-                                <button type="button" class="quick-chip" onclick="insertQuickReply('أهلاً بحضرتك! منورنا، اتفضل تحت أمرك يا فندم.')">👋 ترحيب</button>
-                                <button type="button" class="quick-chip" onclick="insertQuickReply('قائمة أسعار اليوم متاحة طازة ومحدثة. تحب نبعتلك تفاصيل صنف معين؟')">📋 الأسعار اليوم</button>
-                                <button type="button" class="quick-chip" onclick="insertQuickReply('عنوان ومواعيد عمل الفرع من 9 صباحاً حتى 11 مساءً. شرفنا بزيارتك!')">📍 العنوان والمواعيد</button>
-                                <button type="button" class="quick-chip" onclick="insertQuickReply('طلبك جاهز للاستلام أو التوصيل يا فندم.')">✅ جاهز للاستلام</button>
+                                <button type="button" class="quick-chip" onclick="insertQuickReply('أهلاً بحضرتك! منورنا، اتفضل تحت أمرك يا فندم.')">ترحيب</button>
+                                <button type="button" class="quick-chip" onclick="insertQuickReply('قائمة أسعار اليوم متاحة طازة ومحدثة. تحب نبعتلك تفاصيل صنف معين؟')">الأسعار اليوم</button>
+                                <button type="button" class="quick-chip" onclick="insertQuickReply('عنوان ومواعيد عمل الفرع من 9 صباحاً حتى 11 مساءً. شرفنا بزيارتك!')">العنوان والمواعيد</button>
+                                <button type="button" class="quick-chip" onclick="insertQuickReply('طلبك جاهز للاستلام أو التوصيل يا فندم.')">جاهز للاستلام</button>
                             </div>
 
                             <!-- Reply Composer Form -->
@@ -505,6 +608,146 @@
                 </div>
             </section>
 
+            <!-- Tab: Customer Insights (product lines + inactivity) -->
+            <section id="tab-insights" class="tab-pane">
+                <div class="card mb-4">
+                    <div class="card-header flex-between">
+                        <div>
+                            <h2 class="card-title">ذكاء العملاء: الأصناف والعملاء الخاملون</h2>
+                            <p class="card-subtitle">يقرأ ملاحظاتك والمحادثات ويستنتج صنف كل عميل (فراخ بيضاء، بلدي، صدور، وراك)، ويعرض مين سكت عنك ومين أفضل عميل في كل صنف.</p>
+                        </div>
+                        <div class="system-actions">
+                            <label class="insights-days-label" for="insightsInactiveDays">خامل بعد</label>
+                            <input type="number" id="insightsInactiveDays" class="form-input insights-days-input" min="1" max="365" step="1" value="14" onchange="loadInsights(false)">
+                            <span class="insights-days-label">يوم</span>
+                            <button type="button" class="btn btn-sm btn-secondary" onclick="loadInsights(true)">
+                                <i class="fa-solid fa-rotate"></i> تحديث
+                            </button>
+                            <button type="button" class="btn btn-sm btn-secondary" id="btnSyncHistory" onclick="syncChatHistory(this)" title="يقرأ كل المحادثات المحفوظة ويسأل الموبايل المتصل عن أقدم الرسائل محادثة محادثة">
+                                <i class="fa-solid fa-clock-rotate-left"></i> سحب كل المحادثات من الواتساب
+                            </button>
+                            <button type="button" class="btn btn-sm btn-primary" id="btnClassifyContacts" onclick="classifyAllContacts(this)">
+                                <i class="fa-solid fa-wand-magic-sparkles"></i> تحليل المحادثات الآن
+                            </button>
+                        </div>
+                    </div>
+                    <div class="stats-grid">
+                        <div class="stat-card">
+                            <div class="stat-icon icon-blue"><i class="fa-solid fa-comments"></i></div>
+                            <div class="stat-info">
+                                <span class="stat-label">عملاء بينكم كلام</span>
+                                <h3 class="stat-value" id="insightsTracked">--</h3>
+                            </div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-icon icon-purple"><i class="fa-solid fa-tags"></i></div>
+                            <div class="stat-info">
+                                <span class="stat-label">عملاء متصنفين</span>
+                                <h3 class="stat-value" id="insightsClassified">--</h3>
+                            </div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-icon icon-cyan"><i class="fa-solid fa-user-clock"></i></div>
+                            <div class="stat-info">
+                                <span class="stat-label">عملاء خاملون</span>
+                                <h3 class="stat-value" id="insightsInactive">--</h3>
+                            </div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-icon icon-emerald"><i class="fa-solid fa-fire"></i></div>
+                            <div class="stat-info">
+                                <span class="stat-label">نشطون خلال المدة</span>
+                                <h3 class="stat-value" id="insightsActive">--</h3>
+                            </div>
+                        </div>
+                    </div>
+                    <p class="system-result" id="insightsResult" role="status" aria-live="polite"></p>
+                </div>
+
+                <div class="insights-category-grid" id="insightsCategoryGrid">
+                    <div class="card"><p class="empty-cell">جارٍ تحليل العملاء…</p></div>
+                </div>
+
+                <div class="card mb-4">
+                    <div class="card-header flex-between">
+                        <div>
+                            <h2 class="card-title">عملاء خاملون <span class="badge badge-warning" id="insightsInactiveBadge">0</span></h2>
+                            <p class="card-subtitle">عملاء كان بينكم كلام وانقطعوا. الأطول غياباً أولاً — رتّب تواصلك معاهم بالأولوية.</p>
+                        </div>
+                        <button type="button" class="btn btn-sm btn-secondary" onclick="exportInactiveCsv()">
+                            <i class="fa-solid fa-file-csv"></i> تنزيل CSV
+                        </button>
+                    </div>
+                    <div class="table-wrap">
+                        <table class="data-table">
+                            <thead><tr><th>العميل</th><th>الرقم</th><th>الصنف</th><th>آخر تواصل</th><th>غايب من</th><th>رسائل</th><th>تواصل</th></tr></thead>
+                            <tbody id="insightsInactiveBody">
+                                <tr><td colspan="7" class="empty-cell">جارٍ التحميل…</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Tab: Saved conversation archive -->
+            <section id="tab-conversations" class="tab-pane">
+                <div class="card mb-4">
+                    <div class="card-header flex-between">
+                        <div>
+                            <h2 class="card-title">المحادثات المحفوظة</h2>
+                            <p class="card-subtitle">كل محادثة اتخزن نصها من واتساب: الاسم، آخر رسالة، عدد الرسائل، والصنف اللي اتصنفت بيه — عشان تتأكد إن الأرشيف اتحفظ فعلًا. قنوات الواتساب والبث مش داخلة هنا لأنها مش محادثات عملاء.</p>
+                        </div>
+                        <div class="system-actions">
+                            <button type="button" class="btn btn-sm btn-secondary" onclick="loadConversations(true)">
+                                <i class="fa-solid fa-rotate"></i> تحديث
+                            </button>
+                        </div>
+                    </div>
+                    <div class="stats-grid">
+                        <div class="stat-card">
+                            <div class="stat-icon icon-blue"><i class="fa-solid fa-comments"></i></div>
+                            <div class="stat-info">
+                                <span class="stat-label">محادثات محفوظة</span>
+                                <h3 class="stat-value" id="conversationsChats">--</h3>
+                            </div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-icon icon-purple"><i class="fa-solid fa-envelope-open-text"></i></div>
+                            <div class="stat-info">
+                                <span class="stat-label">رسائل محفوظة</span>
+                                <h3 class="stat-value" id="conversationsMessages">--</h3>
+                            </div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-icon icon-cyan"><i class="fa-solid fa-user"></i></div>
+                            <div class="stat-info">
+                                <span class="stat-label">محادثات أفراد</span>
+                                <h3 class="stat-value" id="conversationsIndividuals">--</h3>
+                            </div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-icon icon-emerald"><i class="fa-solid fa-users"></i></div>
+                            <div class="stat-info">
+                                <span class="stat-label">محادثات جروبات</span>
+                                <h3 class="stat-value" id="conversationsGroups">--</h3>
+                            </div>
+                        </div>
+                    </div>
+                    <p class="system-result" id="conversationsResult" role="status" aria-live="polite"></p>
+                </div>
+
+                <div class="card">
+                    <div class="table-wrap">
+                        <table class="data-table">
+                            <thead><tr><th>المحادثة</th><th>آخر رسالة</th><th>عدد الرسائل</th><th>الصنف</th><th>آخر رسالة بتاريخ</th></tr></thead>
+                            <tbody id="conversationsBody">
+                                <tr><td colspan="5" class="empty-cell">جارٍ التحميل…</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
             <!-- Tab: Smart Keyword Auto-Reply (Chatbot Per Branch) -->
             <section id="tab-autoreply" class="tab-pane">
                 <div class="flex-between mb-4">
@@ -517,6 +760,52 @@
                             <i class="fa-solid fa-plus"></i> إضافة قاعدة رد آلي
                         </button>
                     </div>
+                </div>
+
+                <!-- AI Assistant (answers any question from the shop info) -->
+                <div class="card p-4 mb-4 ai-bot-card">
+                    <div class="flex-between mb-2">
+                        <h4 class="card-title"><i class="fa-solid fa-brain text-emerald"></i> المساعد الذكي (يرد على أي سؤال)</h4>
+                        <label class="ai-bot-switch" for="aiBotEnabled">
+                            <input type="checkbox" id="aiBotEnabled">
+                            <span>مفعّل</span>
+                        </label>
+                    </div>
+                    <p class="text-secondary text-sm mb-3">المساعد مش بيرد فورًا: بيستنى المدة اللي تحددها، ولو حد من الفريق رد قبلها بيسكت. ردوده مبنية على المعلومات اللي تحت وتاريخ المحادثة نفسها — مش قوالب جاهزة.</p>
+                    <div class="ai-bot-grid">
+                        <div class="form-group">
+                            <label>مفتاح API</label>
+                            <input type="password" id="aiBotApiKey" class="form-control" dir="ltr" placeholder="sk-..." autocomplete="new-password">
+                            <small class="text-muted" id="aiBotKeyHint">لم يُضبط بعد</small>
+                        </div>
+                        <div class="form-group">
+                            <label>عنوان الـ API</label>
+                            <input type="text" id="aiBotBaseUrl" class="form-control" dir="ltr" placeholder="https://api.openai.com/v1">
+                        </div>
+                        <div class="form-group">
+                            <label>الموديل</label>
+                            <input type="text" id="aiBotModel" class="form-control" dir="ltr" placeholder="gpt-4o-mini">
+                        </div>
+                        <div class="form-group">
+                            <label>يستنى كام دقيقة قبل الرد</label>
+                            <input type="number" id="aiBotDelay" class="form-control" min="0" max="120" step="1" value="5">
+                        </div>
+                        <div class="form-group">
+                            <label>أقصى ردود في الساعة (لكل محادثة)</label>
+                            <input type="number" id="aiBotMaxPerHour" class="form-control" min="1" max="60" step="1" value="6">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>معلومات المحل (أسعار، مواعيد، عنوان، توصيل، أقل كمية…)</label>
+                        <textarea id="aiBotBusinessInfo" class="form-control" rows="5" placeholder="مثال:&#10;الأسعار: فراخ بيضاء 95 جنيه للكيلو، بلدي 130، وراك 110، صدور 165.&#10;المواعيد: من 7 صباحًا لـ 9 مساءً الجمعة والعطلات.&#10;التوصيل: من 5 كيلو، 20 جنيه داخل المدينة.&#10;العنوان: ..."></textarea>
+                        <small class="text-muted">أي سؤال مش موجود إجابته هنا، المساعد هيقول للعميل إنه هيتأكد — مش هيألف أسعار.</small>
+                    </div>
+                    <div class="system-actions">
+                        <button type="button" class="btn btn-primary" onclick="saveAiBotConfig(true)">حفظ الإعدادات</button>
+                        <button type="button" class="btn btn-secondary" onclick="testAiBot()">تجربة رد الآن</button>
+                    </div>
+                    <p class="system-result" id="aiBotStatus" role="status" aria-live="polite"></p>
+                    <div id="aiBotTestResult" class="bot-test-result mt-3" style="display:none;"></div>
                 </div>
 
                 <!-- Interactive Bot Simulator Widget -->
@@ -604,16 +893,16 @@
                                 <label>حالة التسجيل:</label>
                                 <select id="contactSavedFilter" onchange="loadContacts(1)">
                                     <option value="all">كل الأرقام</option>
-                                    <option value="saved">🟢 المسجلين في هاتفي فقط بالاسم</option>
-                                    <option value="unsaved">⚪ أرقام غير مسجلة بالاسم</option>
+                                    <option value="saved">المسجلين في هاتفي فقط بالاسم</option>
+                                    <option value="unsaved">أرقام غير مسجلة بالاسم</option>
                                 </select>
                             </div>
                             <div class="filter-group">
                                 <label><i class="fa-solid fa-paper-plane text-emerald"></i> حالة المراسلة:</label>
                                 <select id="contactMessagedFilter" onchange="loadContacts(1)">
                                     <option value="all">كل الحالات (الكل)</option>
-                                    <option value="never">🆕 عملاء جدد فقط (لم تصلهم رسائل بعد)</option>
-                                    <option value="messaged">💬 تمت مراسلتهم مسبقاً</option>
+                                    <option value="never">عملاء جدد فقط (لم تصلهم رسائل بعد)</option>
+                                    <option value="messaged">تمت مراسلتهم مسبقاً</option>
                                 </select>
                             </div>
                             <div class="filter-group">
@@ -625,6 +914,9 @@
                         </div>
 
                         <div class="toolbar-actions">
+                            <button class="btn btn-outline" onclick="printActiveTab('كشف جهات الاتصال')" title="طباعة الكشف أو حفظه PDF">
+                                <i class="fa-solid fa-print"></i> طباعة الكشف
+                            </button>
                             <button class="btn btn-primary" onclick="showAddContactModal()">
                                 <i class="fa-solid fa-user-plus"></i> إضافة جهة
                             </button>
@@ -682,6 +974,21 @@
 
             <!-- Tab: Dedicated WhatsApp Groups Hub -->
             <section id="tab-groups" class="tab-pane">
+                <div class="flex-between mb-4 groups-page-header">
+                    <div>
+                        <h2><i class="fa-brands fa-whatsapp text-emerald"></i> مجموعات الواتساب (جروبات)</h2>
+                        <p class="subtitle">كل رقم معاه صورته من الواتساب وعدد الجروبات التابعة له، وكل مجموعة ظاهرة تحت الرقم اللي هي تابعة له.</p>
+                    </div>
+                    <div class="groups-header-actions">
+                        <button class="btn btn-primary" onclick="broadcastToAllGroups()" title="إطلاق حملة وإرسال منشور لكل مجموعات الواتساب">
+                            <i class="fa-solid fa-paper-plane"></i> إرسال حملة لكل المجموعات
+                        </button>
+                        <button class="btn btn-secondary" onclick="syncGroupsLive()" title="تحديث قائمة الجروبات من الواتساب">
+                            <i class="fa-solid fa-rotate"></i> تحديث ومزامنة المجموعات
+                        </button>
+                    </div>
+                </div>
+
                 <!-- Groups Stats Header Cards -->
                 <div class="stats-grid mb-4">
                     <div class="stat-card">
@@ -714,27 +1021,15 @@
                 </div>
 
                 <div class="card">
-                    <!-- Groups Ribbon -->
-                    <div class="contacts-sync-ribbon">
-                        <div class="sync-ribbon-text">
-                            <i class="fa-solid fa-comments text-cyan"></i>
-                            <div>
-                                <strong id="groupsAccountTitle">مجموعات الواتساب الخاصة بحساباتك</strong>
-                                <p>مساحة مخصصة للتحكم في كافة مجموعات الواتساب وإرسال منشورات وتنبيهات مباشرة لجميع الأعضاء.</p>
-                            </div>
+                    <!-- Numbers (accounts): WhatsApp avatar + phone + group count -->
+                    <div class="groups-accounts">
+                        <div class="groups-accounts-head">
+                            <i class="fa-solid fa-mobile-screen-button text-emerald"></i>
+                            <strong>الأرقام المسجّلة</strong>
+                            <span class="groups-accounts-hint" id="groupsAccountTitle"></span>
                         </div>
-                        <div style="display:flex; gap:10px; flex-wrap:wrap;">
-                            <button class="btn btn-primary" onclick="broadcastToAllGroups()" title="إطلاق حملة وإرسال منشور لكل مجموعات الواتساب">
-                                <i class="fa-solid fa-paper-plane"></i> إرسال حملة لكل المجموعات
-                            </button>
-                            <button class="btn btn-secondary" onclick="syncGroupsLive()" title="تحديث قائمة الجروبات من الواتساب">
-                                <i class="fa-solid fa-rotate"></i> تحديث ومزامنة المجموعات
-                            </button>
-                        </div>
+                        <div class="groups-accounts-bar" id="groupsAccountPillsBar"></div>
                     </div>
-
-                    <!-- Groups Account Filter Tabs / Pills -->
-                    <div class="account-pills-bar" id="groupsAccountPillsBar"></div>
 
                     <!-- Toolbar -->
                     <div class="table-toolbar">
@@ -819,7 +1114,7 @@
                                     <code>{التصنيف}</code>
                                     <code>{الوقت}</code>
                                 </div>
-                                <div style="font-size:0.8rem; color:#94a3b8; margin-top:4px;">
+                                <div style="font-size:0.8rem; color:var(--color-muted); margin-top:4px;">
                                     <i class="fa-solid fa-shuffle text-orange"></i>
                                     <strong>التنويع الذكي (Spintax):</strong>
                                     اكتب مثلاً <code>{أهلاً|مرحباً|السلام عليكم}</code> وسيتم اختيار كلمة عشوائية لكل شخص تلقائياً.
@@ -841,6 +1136,9 @@
                             <p class="subtitle">أطلق حملاتك بمواعيد محددة مع تحديد رقم الواتساب المرسل وفواصل زمنية وفترات استراحة</p>
                         </div>
                         <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                            <button class="btn btn-outline" onclick="printActiveTab('تقرير الحملات')" title="طباعة تقرير الحملات أو حفظه PDF">
+                                <i class="fa-solid fa-print"></i> طباعة التقرير
+                            </button>
                             <button class="btn btn-outline-danger" onclick="deleteAllCampaignsPrompt()">
                                 <i class="fa-solid fa-trash-can"></i> حذف كافة الحملات السابقة
                             </button>
@@ -941,22 +1239,24 @@
                             <label>نص الرسالة (يدعم التنويع الذكي Spintax):</label>
                             <textarea id="quickMessage" rows="4" placeholder="مثال: {أهلاً|مرحباً} يا صديقي! هذه رسالة اختبار..." required></textarea>
                             <div class="quick-emoji-bar">
-                                <span class="emoji-bar-label"><i class="fa-regular fa-face-smile"></i> إيموجي سريع:</span>
-                                <div class="emoji-list">
-                                    <button type="button" class="btn-emoji" onclick="insertEmoji('quickMessage', '🐔')">🐔</button>
-                                    <button type="button" class="btn-emoji" onclick="insertEmoji('quickMessage', '🍗')">🍗</button>
-                                    <button type="button" class="btn-emoji" onclick="insertEmoji('quickMessage', '⭐')">⭐</button>
-                                    <button type="button" class="btn-emoji" onclick="insertEmoji('quickMessage', '🔥')">🔥</button>
-                                    <button type="button" class="btn-emoji" onclick="insertEmoji('quickMessage', '✨')">✨</button>
-                                    <button type="button" class="btn-emoji" onclick="insertEmoji('quickMessage', '📦')">📦</button>
-                                    <button type="button" class="btn-emoji" onclick="insertEmoji('quickMessage', '📞')">📞</button>
-                                    <button type="button" class="btn-emoji" onclick="insertEmoji('quickMessage', '📍')">📍</button>
-                                    <button type="button" class="btn-emoji" onclick="insertEmoji('quickMessage', '💰')">💰</button>
-                                    <button type="button" class="btn-emoji" onclick="insertEmoji('quickMessage', '📢')">📢</button>
-                                    <button type="button" class="btn-emoji" onclick="insertEmoji('quickMessage', '👍')">👍</button>
-                                    <button type="button" class="btn-emoji" onclick="insertEmoji('quickMessage', '💯')">💯</button>
-                                </div>
+                        <details class="emoji-picker">
+                            <summary title="إضافة إيموجي"><i class="fa-regular fa-face-smile" aria-hidden="true"></i><span class="visually-hidden">إيموجي سريع</span></summary>
+                            <div class="emoji-grid">
+                            <button type="button" class="btn-emoji" onclick="insertEmoji('quickMessage', '🐔')">🐔</button>
+                            <button type="button" class="btn-emoji" onclick="insertEmoji('quickMessage', '🍗')">🍗</button>
+                            <button type="button" class="btn-emoji" onclick="insertEmoji('quickMessage', '⭐')">⭐</button>
+                            <button type="button" class="btn-emoji" onclick="insertEmoji('quickMessage', '🔥')">🔥</button>
+                            <button type="button" class="btn-emoji" onclick="insertEmoji('quickMessage', '✨')">✨</button>
+                            <button type="button" class="btn-emoji" onclick="insertEmoji('quickMessage', '📦')">📦</button>
+                            <button type="button" class="btn-emoji" onclick="insertEmoji('quickMessage', '📞')">📞</button>
+                            <button type="button" class="btn-emoji" onclick="insertEmoji('quickMessage', '📍')">📍</button>
+                            <button type="button" class="btn-emoji" onclick="insertEmoji('quickMessage', '💰')">💰</button>
+                            <button type="button" class="btn-emoji" onclick="insertEmoji('quickMessage', '📢')">📢</button>
+                            <button type="button" class="btn-emoji" onclick="insertEmoji('quickMessage', '👍')">👍</button>
+                            <button type="button" class="btn-emoji" onclick="insertEmoji('quickMessage', '💯')">💯</button>
                             </div>
+                        </details>
+                    </div>
                         </div>
 
                         <!-- Media / Banner Upload -->
@@ -966,9 +1266,9 @@
                                 <input type="file" id="quickMediaInput" accept="image/*,video/*" style="display:none;" onchange="handleMediaSelected(this, 'quickMediaPreview', 'quickMediaPath', 'quickMediaPlaceholder', 'quickMediaImg', 'quickMediaName')">
                                 <input type="hidden" id="quickMediaPath">
                                 <div class="media-upload-placeholder" id="quickMediaPlaceholder">
-                                    <i class="fa-solid fa-cloud-arrow-up" style="font-size:1.6rem; color:var(--cyan); margin-bottom:6px;"></i>
+                                    <i class="fa-solid fa-cloud-arrow-up" style="font-size:1.6rem; color:var(--color-accent); margin-bottom:6px;"></i>
                                     <div style="font-size:0.88rem; font-weight:600; color:var(--text-main);">انقر لاختيار صورة العرض أو البنر من جهازك</div>
-                                    <div style="font-size:0.75rem; color:var(--text-muted); margin-top:2px;">يدعم صور JPG, PNG, WEBP وبنرات العروض مع نص توضيحي (Caption)</div>
+                                    <div style="font-size:0.75rem; color:var(--color-muted); margin-top:2px;">يدعم صور JPG, PNG, WEBP وبنرات العروض مع نص توضيحي (Caption)</div>
                                 </div>
                                 <div class="media-upload-preview" id="quickMediaPreview" style="display:none;">
                                     <img src="" id="quickMediaImg" alt="صورة العرض">
@@ -991,6 +1291,22 @@
 
             <!-- Tab: Work Instructions & Safe Operations Guide -->
             <section id="tab-guide" class="tab-pane">
+                <div class="card guide-toolbar-card">
+                    <div class="guide-toolbar">
+                        <div class="guide-toolbar-title">
+                            <strong>دليل العمل ومكافحة الحظر</strong>
+                            <span class="subtitle">افتح القسم الذي تحتاجه فقط — الأقسام قابلة للطي، والطباعة تخرج بالدليل كاملًا.</span>
+                        </div>
+                        <div class="guide-toolbar-actions">
+                            <button class="btn btn-sm btn-secondary" onclick="setGuideOpen(true)">توسيع الكل</button>
+                            <button class="btn btn-sm btn-secondary" onclick="setGuideOpen(false)">طي الكل</button>
+                            <button class="btn btn-sm btn-primary" onclick="printActiveTab('دليل العمل ومكافحة الحظر')">
+                                <i class="fa-solid fa-print"></i> طباعة الدليل
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
                 <!-- 1. Golden Rules Highlights Ribbon -->
                 <div class="stats-grid mb-4">
                     <div class="stat-card">
@@ -999,7 +1315,7 @@
                         </div>
                         <div class="stat-info">
                             <span class="stat-label">الفاصل الزمني الآمن</span>
-                            <h3 class="stat-value" style="font-size:1.3rem; color:#10b981;">15 - 25 ثانية</h3>
+                            <h3 class="stat-value" style="font-size:1.3rem; color:var(--color-success);">15 - 25 ثانية</h3>
                             <small class="text-muted">عشوائي لمحاكاة اليد البشرية</small>
                         </div>
                     </div>
@@ -1009,7 +1325,7 @@
                         </div>
                         <div class="stat-info">
                             <span class="stat-label">حجم الدفعة والتبريد</span>
-                            <h3 class="stat-value" style="font-size:1.3rem; color:#60a5fa;">15 رسالة / 10 دق</h3>
+                            <h3 class="stat-value" style="font-size:1.3rem; color:var(--color-accent);">15 رسالة / 10 دق</h3>
                             <small class="text-muted">تبريد كامل لإبقاء الخط بارداً</small>
                         </div>
                     </div>
@@ -1019,7 +1335,7 @@
                         </div>
                         <div class="stat-info">
                             <span class="stat-label">السقف اليومي الآمن للخط</span>
-                            <h3 class="stat-value" style="font-size:1.3rem; color:#a855f7;">70 - 90 رسالة</h3>
+                            <h3 class="stat-value" style="font-size:1.3rem; color:var(--color-accent-2);">70 - 90 رسالة</h3>
                             <small class="text-muted">للأرقام غير المسجلة يومياً</small>
                         </div>
                     </div>
@@ -1029,20 +1345,20 @@
                         </div>
                         <div class="stat-info">
                             <span class="stat-label">أفضل ساعات الإرسال</span>
-                            <h3 class="stat-value" style="font-size:1.15rem; color:#f59e0b;">10:30 ص - 1:30 ظ</h3>
+                            <h3 class="stat-value" style="font-size:1.15rem; color:var(--color-warning);">10:30 ص - 1:30 ظ</h3>
                             <small class="text-muted">وفترة العصر 5:00 - 8:30 م</small>
                         </div>
                     </div>
                 </div>
 
                 <!-- 2. Interactive Safety Calculator Card -->
-                <div class="card mb-4" style="background: linear-gradient(135deg, rgba(16,185,129,0.06), rgba(6,182,212,0.06)); border: 1px solid rgba(16,185,129,0.25);">
+                <div class="card mb-4">
                     <div class="card-header flex-between">
                         <div>
-                            <h3 style="color:#10b981;"><i class="fa-solid fa-calculator text-emerald"></i> حاسبة خطة الأمان المخصصة (احسب أرقام حملتك القادمة)</h3>
+                            <h3 style="color:var(--color-success);"><i class="fa-solid fa-calculator text-emerald"></i> حاسبة خطة الأمان المخصصة (احسب أرقام حملتك القادمة)</h3>
                             <p class="subtitle">حدد طبيعة جمهورك والخط لمعرفة المعايير الدقيقة التي تمنع إيقاف الحساب نهائياً</p>
                         </div>
-                        <span class="badge" style="background:rgba(16,185,129,0.2); color:#10b981; padding:6px 12px; border-radius:8px; font-weight:700;">
+                        <span class="badge" style="background:var(--tint-success-soft); color:var(--color-success); padding:6px 12px; border-radius:8px; font-weight:700;">
                             <i class="fa-solid fa-shield-check"></i> حاسبة فورية
                         </span>
                     </div>
@@ -1072,33 +1388,33 @@
                     </div>
 
                     <!-- Calculator Output Card -->
-                    <div id="guideCalcResultBox" class="p-3" style="background:rgba(0,0,0,0.35); border-radius:10px; border:1px solid rgba(255,255,255,0.08);">
+                    <div id="guideCalcResultBox" class="p-3" style="background:var(--color-paper-0); border-radius:10px; border:1px solid var(--color-rule);">
                         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
-                            <strong style="color:var(--cyan); font-size:1rem;"><i class="fa-solid fa-list-check"></i> خطة الإرسال الموصى بها لحالتك:</strong>
+                            <strong style="color:var(--color-accent); font-size:1rem;"><i class="fa-solid fa-list-check"></i> خطة الإرسال الموصى بها لحالتك:</strong>
                             <button class="btn btn-sm btn-primary" onclick="applyCalculatedPlanToCampaign()">
                                 <i class="fa-solid fa-rocket"></i> تطبيق هذه الخطة وإنشاء الحملة فوراً
                             </button>
                         </div>
                         <div class="grid-4-col" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap:10px;">
-                            <div style="background:rgba(255,255,255,0.03); padding:10px; border-radius:8px; border-right:3px solid #10b981;">
-                                <span style="font-size:0.75rem; color:var(--text-muted);">السقف اليومي الأقصى:</span>
-                                <h4 id="calcResDailyCap" style="color:#10b981; font-size:1.15rem; margin-top:2px;">70 رسالة</h4>
+                            <div style="background:var(--tint-subtle); padding:10px; border-radius:8px; border-right:3px solid var(--color-success);">
+                                <span style="font-size:0.75rem; color:var(--color-muted);">السقف اليومي الأقصى:</span>
+                                <h4 id="calcResDailyCap" style="color:var(--color-success); font-size:1.15rem; margin-top:2px;">70 رسالة</h4>
                             </div>
-                            <div style="background:rgba(255,255,255,0.03); padding:10px; border-radius:8px; border-right:3px solid #06b6d4;">
-                                <span style="font-size:0.75rem; color:var(--text-muted);">الفاصل بين الرسائل:</span>
-                                <h4 id="calcResDelay" style="color:#06b6d4; font-size:1.15rem; margin-top:2px;">15 - 25 ثانية</h4>
+                            <div style="background:var(--tint-subtle); padding:10px; border-radius:8px; border-right:3px solid var(--color-accent);">
+                                <span style="font-size:0.75rem; color:var(--color-muted);">الفاصل بين الرسائل:</span>
+                                <h4 id="calcResDelay" style="color:var(--color-accent); font-size:1.15rem; margin-top:2px;">15 - 25 ثانية</h4>
                             </div>
-                            <div style="background:rgba(255,255,255,0.03); padding:10px; border-radius:8px; border-right:3px solid #f59e0b;">
-                                <span style="font-size:0.75rem; color:var(--text-muted);">حجم الدفعة:</span>
-                                <h4 id="calcResBatch" style="color:#f59e0b; font-size:1.15rem; margin-top:2px;">15 رسالة</h4>
+                            <div style="background:var(--tint-subtle); padding:10px; border-radius:8px; border-right:3px solid var(--color-warning);">
+                                <span style="font-size:0.75rem; color:var(--color-muted);">حجم الدفعة:</span>
+                                <h4 id="calcResBatch" style="color:var(--color-warning); font-size:1.15rem; margin-top:2px;">15 رسالة</h4>
                             </div>
-                            <div style="background:rgba(255,255,255,0.03); padding:10px; border-radius:8px; border-right:3px solid #a855f7;">
-                                <span style="font-size:0.75rem; color:var(--text-muted);">فترة الراحة والتبريد:</span>
-                                <h4 id="calcResRest" style="color:#a855f7; font-size:1.15rem; margin-top:2px;">10 دقائق</h4>
+                            <div style="background:var(--tint-subtle); padding:10px; border-radius:8px; border-right:3px solid var(--color-accent-2);">
+                                <span style="font-size:0.75rem; color:var(--color-muted);">فترة الراحة والتبريد:</span>
+                                <h4 id="calcResRest" style="color:var(--color-accent-2); font-size:1.15rem; margin-top:2px;">10 دقائق</h4>
                             </div>
                         </div>
-                        <div class="mt-2" id="calcResAdvice" style="font-size:0.8rem; color:#cbd5e1; line-height:1.5;">
-                            💡 نصيحة السلامة: قسّم الـ 70 رسالة على جولتين (35 الساعة 11:00 صباحاً و 35 الساعة 6:00 مساءً) لحماية الرقم بنسبة 100%.
+                        <div class="mt-2" id="calcResAdvice" style="font-size:0.8rem; color:var(--color-ink-2); line-height:1.5;">
+                            نصيحة السلامة: قسّم الـ 70 رسالة على جولتين (35 الساعة 11:00 صباحاً و 35 الساعة 6:00 مساءً) لحماية الرقم بنسبة 100%.
                         </div>
                     </div>
                 </div>
@@ -1131,7 +1447,7 @@
                                     <td>15 - 25 ثانية</td>
                                     <td>15 رسالة</td>
                                     <td>10 دقائق</td>
-                                    <td><span class="status-pill" style="background:rgba(16,185,129,0.15); color:#10b981; font-weight:700;">🟢 أمان ممتاز 100%</span></td>
+                                    <td><span class="status-pill" style="background:var(--tint-success-soft); color:var(--color-success); font-weight:700;">أمان ممتاز 100%</span></td>
                                 </tr>
                                 <tr>
                                     <td>
@@ -1142,7 +1458,7 @@
                                     <td>10 - 18 ثانية</td>
                                     <td>20 رسالة</td>
                                     <td>5 دقائق</td>
-                                    <td><span class="status-pill" style="background:rgba(6,182,212,0.15); color:#06b6d4; font-weight:700;">🟢 أمان فائق</span></td>
+                                    <td><span class="status-pill" style="background:var(--tint-accent-soft); color:var(--color-accent); font-weight:700;">أمان فائق</span></td>
                                 </tr>
                                 <tr>
                                     <td>
@@ -1153,7 +1469,7 @@
                                     <td>20 - 35 ثانية</td>
                                     <td>10 رسائل</td>
                                     <td>15 دقيقة</td>
-                                    <td><span class="status-pill" style="background:rgba(245,158,11,0.15); color:#fbbf24; font-weight:700;">🟡 يحتاج حذر وتدرج</span></td>
+                                    <td><span class="status-pill" style="background:var(--tint-accent2-soft); color:var(--color-warning); font-weight:700;">يحتاج حذر وتدرج</span></td>
                                 </tr>
                                 <tr>
                                     <td>
@@ -1164,7 +1480,7 @@
                                     <td>12 - 20 ثانية</td>
                                     <td>20 مجموعة</td>
                                     <td>5 دقائق</td>
-                                    <td><span class="status-pill" style="background:rgba(16,185,129,0.15); color:#10b981; font-weight:700;">🟢 لا خطر حظر في الجروبات</span></td>
+                                    <td><span class="status-pill" style="background:var(--tint-success-soft); color:var(--color-success); font-weight:700;">لا خطر حظر في الجروبات</span></td>
                                 </tr>
                             </tbody>
                         </table>
@@ -1175,40 +1491,40 @@
                 <div class="grid-2-col mb-4">
                     <div class="card">
                         <div class="card-header">
-                            <h3 style="color:#10b981;"><i class="fa-solid fa-sun text-emerald"></i> الساعات الذهبية الموصى بها للإرسال في مصر</h3>
+                            <h3 style="color:var(--color-success);"><i class="fa-solid fa-sun text-emerald"></i> الساعات الذهبية الموصى بها للإرسال في مصر</h3>
                         </div>
                         <div class="p-3">
-                            <div class="mb-3 p-2" style="background:rgba(16,185,129,0.08); border-radius:8px; border-right:4px solid #10b981;">
-                                <strong style="color:#10b981; font-size:0.95rem;">🌅 الفترة الصباحية الأولى (10:30 صباحاً حتى 1:30 ظهراً):</strong>
-                                <p style="font-size:0.83rem; color:#cbd5e1; margin-top:3px;">
+                            <div class="mb-3 p-2" style="background:var(--tint-success-soft); border-radius:8px; border-right:4px solid var(--color-success);">
+                                <strong style="color:var(--color-success); font-size:0.95rem;">الفترة الصباحية الأولى (10:30 صباحاً حتى 1:30 ظهراً):</strong>
+                                <p style="font-size:0.83rem; color:var(--color-ink-2); margin-top:3px;">
                                     أفضل توقيت لإعلان جدول أسعار الدواجن وعروض اليوم؛ حيث يكون أصحاب المحلات والمطاعم والزبائن في انتظار الأسعار لتجهيز طلباتهم ووجبات الغداء.
                                 </p>
                             </div>
-                            <div class="p-2" style="background:rgba(6,182,212,0.08); border-radius:8px; border-right:4px solid #06b6d4;">
-                                <strong style="color:#06b6d4; font-size:0.95rem;">🌆 فترة العصر والمساء (5:00 عصراً حتى 8:30 مساءً):</strong>
-                                <p style="font-size:0.83rem; color:#cbd5e1; margin-top:3px;">
+                            <div class="p-2" style="background:var(--tint-accent-soft); border-radius:8px; border-right:4px solid var(--color-accent);">
+                                <strong style="color:var(--color-accent); font-size:0.95rem;">فترة العصر والمساء (5:00 عصراً حتى 8:30 مساءً):</strong>
+                                <p style="font-size:0.83rem; color:var(--color-ink-2); margin-top:3px;">
                                     توقيت مثالي للعروض الترويجية وتأكيد حجوزات الغد؛ حيث يعود الناس من أعمالهم ويكون التفاعل على الواتساب في أعلى مستوياته.
                                 </p>
                             </div>
                         </div>
                     </div>
 
-                    <div class="card" style="border-color:rgba(239,68,68,0.3);">
+                    <div class="card" style="border-color:var(--tint-error-soft);">
                         <div class="card-header">
-                            <h3 style="color:#ef4444;"><i class="fa-solid fa-ban text-orange"></i> الأوقات الممنوعة تماماً (تسبب الحظر الفوري)</h3>
+                            <h3 style="color:var(--color-error);"><i class="fa-solid fa-ban text-orange"></i> الأوقات الممنوعة تماماً (تسبب الحظر الفوري)</h3>
                         </div>
                         <div class="p-3">
-                            <div class="mb-2 p-2" style="background:rgba(239,68,68,0.08); border-radius:8px; border-right:4px solid #ef4444;">
-                                <strong style="color:#f87171; font-size:0.9rem;">🚫 قبل الساعة 9:30 صباحاً:</strong>
-                                <p style="font-size:0.8rem; color:#cbd5e1; margin-top:2px;">الناس في بداية يومها، وإرسال عروض مبكرة يزعج العملاء فيضغطون زر "إبلاغ" فوراً.</p>
+                            <div class="mb-2 p-2" style="background:var(--tint-error-soft); border-radius:8px; border-right:4px solid var(--color-error);">
+                                <strong style="color:var(--color-error); font-size:0.9rem;">قبل الساعة 9:30 صباحاً:</strong>
+                                <p style="font-size:0.8rem; color:var(--color-ink-2); margin-top:2px;">الناس في بداية يومها، وإرسال عروض مبكرة يزعج العملاء فيضغطون زر "إبلاغ" فوراً.</p>
                             </div>
-                            <div class="mb-2 p-2" style="background:rgba(239,68,68,0.08); border-radius:8px; border-right:4px solid #ef4444;">
-                                <strong style="color:#f87171; font-size:0.9rem;">🚫 بعد الساعة 9:30 مساءً:</strong>
-                                <p style="font-size:0.8rem; color:#cbd5e1; margin-top:2px;">وقت راحة ونوم العائلات، الرسائل الترويجية ليلاً ترفع نسبة حظر الرقم إلى 90%.</p>
+                            <div class="mb-2 p-2" style="background:var(--tint-error-soft); border-radius:8px; border-right:4px solid var(--color-error);">
+                                <strong style="color:var(--color-error); font-size:0.9rem;">بعد الساعة 9:30 مساءً:</strong>
+                                <p style="font-size:0.8rem; color:var(--color-ink-2); margin-top:2px;">وقت راحة ونوم العائلات، الرسائل الترويجية ليلاً ترفع نسبة حظر الرقم إلى 90%.</p>
                             </div>
-                            <div class="p-2" style="background:rgba(239,68,68,0.08); border-radius:8px; border-right:4px solid #ef4444;">
-                                <strong style="color:#f87171; font-size:0.9rem;">🚫 وقت صلاة الجمعة (من 11:30 ظهراً إلى 1:30 ظهراً):</strong>
-                                <p style="font-size:0.8rem; color:#cbd5e1; margin-top:2px;">وقت أداء الشعائر وتجمع العائلات، تجنب الإرسال فيه تماماً.</p>
+                            <div class="p-2" style="background:var(--tint-error-soft); border-radius:8px; border-right:4px solid var(--color-error);">
+                                <strong style="color:var(--color-error); font-size:0.9rem;">وقت صلاة الجمعة (من 11:30 ظهراً إلى 1:30 ظهراً):</strong>
+                                <p style="font-size:0.8rem; color:var(--color-ink-2); margin-top:2px;">وقت أداء الشعائر وتجمع العائلات، تجنب الإرسال فيه تماماً.</p>
                             </div>
                         </div>
                     </div>
@@ -1221,18 +1537,18 @@
                             <h3><i class="fa-solid fa-comments text-emerald"></i> صيغ ونماذج الرسائل الجاهزة لمكافحة الحظر (Two-Way Chat Strategy)</h3>
                             <p class="subtitle">انسخ أي صيغة بضغطة زر؛ صُممت بذكاء لتجبر العميل على الرد، مما يسقط شريط الحظر والإبلاغ عن رقمك نهائياً</p>
                         </div>
-                        <span class="badge" style="background:rgba(16,185,129,0.2); color:#10b981; padding:4px 10px; border-radius:6px; font-weight:700;">جاهز للنسخ</span>
+                        <span class="badge" style="background:var(--tint-success-soft); color:var(--color-success); padding:4px 10px; border-radius:6px; font-weight:700;">جاهز للنسخ</span>
                     </div>
 
                     <div class="grid-3-col">
                         <!-- Template 1: Daily Poultry Prices -->
-                        <div class="p-3" style="background:#0c121e; border:1px solid rgba(255,255,255,0.08); border-radius:10px; display:flex; flex-direction:column; justify-content:space-between;">
+                        <div class="p-3" style="background:var(--color-paper-0); border:1px solid var(--color-rule); border-radius:10px; display:flex; flex-direction:column; justify-content:space-between;">
                             <div>
                                 <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-                                    <strong style="color:#10b981; font-size:0.9rem;"><i class="fa-solid fa-tag"></i> 1. صيغة الأسعار اليومية</strong>
+                                    <strong style="color:var(--color-success); font-size:0.9rem;"><i class="fa-solid fa-tag"></i> 1. صيغة الأسعار اليومية</strong>
                                     <button class="btn btn-sm btn-secondary" onclick="copyTemplateText(1)" id="btnCopyTpl1"><i class="fa-solid fa-copy"></i> نسخ</button>
                                 </div>
-                                <pre id="tplText1" style="white-space:pre-wrap; word-break:break-word; font-family:inherit; font-size:0.8rem; color:#e2e8f0; line-height:1.45; background:rgba(255,255,255,0.02); padding:10px; border-radius:6px; margin:0;">صباح الخير يا غالي 🌸
+                                <pre id="tplText1" style="white-space:pre-wrap; word-break:break-word; font-family:inherit; font-size:0.8rem; color:var(--color-ink); line-height:1.45; background:var(--tint-subtle); padding:10px; border-radius:6px; margin:0;">صباح الخير يا غالي 🌸
 قائمة أسعار اليوم المحدثة من دواجن أبو الدهب:
 - فراخ بيضا طازة: [اكتب السعر] ج
 - بانيه سوبر فريش: [اكتب السعر] ج
@@ -1244,13 +1560,13 @@
                         </div>
 
                         <!-- Template 2: Weekly Offers & Discounts -->
-                        <div class="p-3" style="background:#0c121e; border:1px solid rgba(255,255,255,0.08); border-radius:10px; display:flex; flex-direction:column; justify-content:space-between;">
+                        <div class="p-3" style="background:var(--color-paper-0); border:1px solid var(--color-rule); border-radius:10px; display:flex; flex-direction:column; justify-content:space-between;">
                             <div>
                                 <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-                                    <strong style="color:#06b6d4; font-size:0.9rem;"><i class="fa-solid fa-fire"></i> 2. صيغة عروض وتخفيضات</strong>
+                                    <strong style="color:var(--color-accent); font-size:0.9rem;"><i class="fa-solid fa-fire"></i> 2. صيغة عروض وتخفيضات</strong>
                                     <button class="btn btn-sm btn-secondary" onclick="copyTemplateText(2)" id="btnCopyTpl2"><i class="fa-solid fa-copy"></i> نسخ</button>
                                 </div>
-                                <pre id="tplText2" style="white-space:pre-wrap; word-break:break-word; font-family:inherit; font-size:0.8rem; color:#e2e8f0; line-height:1.45; background:rgba(255,255,255,0.02); padding:10px; border-radius:6px; margin:0;">أهلاً وسهلاً بحضرتك ✨
+                                <pre id="tplText2" style="white-space:pre-wrap; word-break:break-word; font-family:inherit; font-size:0.8rem; color:var(--color-ink); line-height:1.45; background:var(--tint-subtle); padding:10px; border-radius:6px; margin:0;">أهلاً وسهلاً بحضرتك ✨
 أقوى عروض وتخفيضات نهاية الأسبوع:
 🔥 عرض الـ 5 كيلو بانيه: [السعر]
 🔥 عرض الفراخ الشاورما والوراك: [السعر]
@@ -1261,13 +1577,13 @@
                         </div>
 
                         <!-- Template 3: Customer Re-Engagement -->
-                        <div class="p-3" style="background:#0c121e; border:1px solid rgba(255,255,255,0.08); border-radius:10px; display:flex; flex-direction:column; justify-content:space-between;">
+                        <div class="p-3" style="background:var(--color-paper-0); border:1px solid var(--color-rule); border-radius:10px; display:flex; flex-direction:column; justify-content:space-between;">
                             <div>
                                 <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-                                    <strong style="color:#a855f7; font-size:0.9rem;"><i class="fa-solid fa-heart"></i> 3. صيغة متابعة وتنشيط</strong>
+                                    <strong style="color:var(--color-accent-2); font-size:0.9rem;"><i class="fa-solid fa-heart"></i> 3. صيغة متابعة وتنشيط</strong>
                                     <button class="btn btn-sm btn-secondary" onclick="copyTemplateText(3)" id="btnCopyTpl3"><i class="fa-solid fa-copy"></i> نسخ</button>
                                 </div>
-                                <pre id="tplText3" style="white-space:pre-wrap; word-break:break-word; font-family:inherit; font-size:0.8rem; color:#e2e8f0; line-height:1.45; background:rgba(255,255,255,0.02); padding:10px; border-radius:6px; margin:0;">تحياتنا الطيبة لحضرتك يا فندم 🌿
+                                <pre id="tplText3" style="white-space:pre-wrap; word-break:break-word; font-family:inherit; font-size:0.8rem; color:var(--color-ink); line-height:1.45; background:var(--tint-subtle); padding:10px; border-radius:6px; margin:0;">تحياتنا الطيبة لحضرتك يا فندم 🌿
 بنتشرف دائماً بخدمتك وطلبك على رأسنا.
 الذبح اليومي شغال حالياً فريش بأعلى جودة وضمان.
 
@@ -1278,52 +1594,174 @@
                 </div>
 
                 <!-- 6. Emergency Recovery SOP: How to Restore a Restricted Number -->
-                <div class="card mb-4" style="border: 1px solid rgba(245,158,11,0.3); background: rgba(245,158,11,0.04);">
+                <div class="card mb-4" style="border: 1px solid var(--tint-accent2-soft); background: var(--tint-accent2-soft);">
                     <div class="card-header flex-between">
                         <div>
-                            <h3 style="color:#fbbf24;"><i class="fa-solid fa-life-ring text-orange"></i> دليل الطوارئ: خطوات استرجاع الرقم وفك التقييد خطوة بخطوة</h3>
+                            <h3 style="color:var(--color-warning);"><i class="fa-solid fa-life-ring text-orange"></i> دليل الطوارئ: خطوات استرجاع الرقم وفك التقييد خطوة بخطوة</h3>
                             <p class="subtitle">إذا حدث تقييد مؤقت لأي رقم من أرقامك، اتبع هذه الخطوات لاستعادته في غضون 6 إلى 12 ساعة</p>
                         </div>
-                        <span class="badge" style="background:rgba(245,158,11,0.2); color:#fbbf24; padding:4px 10px; border-radius:6px; font-weight:700;">دليل الطوارئ</span>
+                        <span class="badge" style="background:var(--tint-accent2-soft); color:var(--color-warning); padding:4px 10px; border-radius:6px; font-weight:700;">دليل الطوارئ</span>
                     </div>
 
                     <div class="p-3">
                         <div class="grid-3-col mb-3">
-                            <div style="background:#0c121e; padding:12px; border-radius:8px; border:1px solid rgba(255,255,255,0.06);">
-                                <strong style="color:var(--cyan); font-size:0.9rem;"><i class="fa-solid fa-1"></i> الخطوة الأولى: طلب مراجعة</strong>
-                                <p style="font-size:0.8rem; color:#cbd5e1; margin-top:4px;">
-                                    افتح تطبيق واتساب على الهاتف المقيد ⬅️ ستظهر رسالة التقييد ⬅️ اضغط على زر <strong>"طلب مراجعة" (Request a review)</strong>.
+                            <div style="background:var(--color-paper-0); padding:12px; border-radius:8px; border:1px solid var(--color-rule);">
+                                <strong style="color:var(--color-accent); font-size:0.9rem;"><i class="fa-solid fa-1"></i> الخطوة الأولى: طلب مراجعة</strong>
+                                <p style="font-size:0.8rem; color:var(--color-ink-2); margin-top:4px;">
+                                    افتح تطبيق واتساب على الهاتف المقيد ← ستظهر رسالة التقييد ← اضغط على زر <strong>"طلب مراجعة" (Request a review)</strong>.
                                 </p>
                             </div>
-                            <div style="background:#0c121e; padding:12px; border-radius:8px; border:1px solid rgba(255,255,255,0.06);">
-                                <strong style="color:var(--cyan); font-size:0.9rem;"><i class="fa-solid fa-2"></i> الخطوة الثانية: كتابة السبب</strong>
-                                <p style="font-size:0.8rem; color:#cbd5e1; margin-top:4px;">
+                            <div style="background:var(--color-paper-0); padding:12px; border-radius:8px; border:1px solid var(--color-rule);">
+                                <strong style="color:var(--color-accent); font-size:0.9rem;"><i class="fa-solid fa-2"></i> الخطوة الثانية: كتابة السبب</strong>
+                                <p style="font-size:0.8rem; color:var(--color-ink-2); margin-top:4px;">
                                     اكتب رسالة مهذبة توضح أنك متجر تجاري في مصر وتتواصل مع زبائنك لخدمتهم، وتم التقييد بالخطأ (انسخ الصيغة بالأسفل).
                                 </p>
                             </div>
-                            <div style="background:#0c121e; padding:12px; border-radius:8px; border:1px solid rgba(255,255,255,0.06);">
-                                <strong style="color:var(--cyan); font-size:0.9rem;"><i class="fa-solid fa-3"></i> الخطوة الثالثة: مدة الرد</strong>
-                                <p style="font-size:0.8rem; color:#cbd5e1; margin-top:4px;">
+                            <div style="background:var(--color-paper-0); padding:12px; border-radius:8px; border:1px solid var(--color-rule);">
+                                <strong style="color:var(--color-accent); font-size:0.9rem;"><i class="fa-solid fa-3"></i> الخطوة الثالثة: مدة الرد</strong>
+                                <p style="font-size:0.8rem; color:var(--color-ink-2); margin-top:4px;">
                                     في 95% من الحالات الأولى، يقوم واتساب برفع التقييد وإعادة الحساب للعمل في خلال <strong>6 إلى 12 ساعة</strong> فقط.
                                 </p>
                             </div>
                         </div>
 
                         <!-- Ready Dispute Message to Copy -->
-                        <div class="p-3" style="background:#0c121e; border-radius:8px; border:1px dashed rgba(245,158,11,0.4);">
+                        <div class="p-3" style="background:var(--color-paper-0); border-radius:8px; border:1px dashed var(--tint-accent2-soft);">
                             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-                                <strong style="color:#fbbf24; font-size:0.85rem;"><i class="fa-solid fa-envelope-open-text"></i> نص رسالة الدعم الفني الجاهز للنسخ والإرسال:</strong>
+                                <strong style="color:var(--color-warning); font-size:0.85rem;"><i class="fa-solid fa-envelope-open-text"></i> نص رسالة الدعم الفني الجاهز للنسخ والإرسال:</strong>
                                 <button class="btn btn-sm btn-secondary" onclick="copySupportAppealText()" id="btnCopySupportAppeal">
                                     <i class="fa-solid fa-copy"></i> نسخ نص الرسالة
                                 </button>
                             </div>
-                            <pre id="supportAppealText" style="white-space:pre-wrap; word-break:break-word; font-family:inherit; font-size:0.82rem; color:#e2e8f0; line-height:1.5; margin:0; background:transparent;">مرحباً فريق دعم واتساب،
+                            <pre id="supportAppealText" style="white-space:pre-wrap; word-break:break-word; font-family:inherit; font-size:0.82rem; color:var(--color-ink); line-height:1.5; margin:0; background:transparent;">مرحباً فريق دعم واتساب،
 أنا تاجر وصاحب متجر تجاري في مصر، وأستخدم هذا الرقم للتواصل الرسمي مع زبائن متجري وتقديم خدمات البيع والتوريد لهم. تم تقييد حسابي بالخطأ أثناء الرد على استفسارات الأسعار والطلبات. لم أقم بأي سلوك عشوائي، وأرجو منكم مراجعة الحساب وإلغاء التقييد في أقرب وقت لحاجة عملي إليه. شكراً جزيلاً لتعاونكم.
 
 Hello WhatsApp Support Team,
 I am a business merchant in Egypt using this phone number for daily commercial communication with my store customers. My account was mistakenly restricted while sharing order and price details. I comply with your terms of service. Kindly review my account and restore access as soon as possible. Thank you.</pre>
                         </div>
                     </div>
+                </div>
+            </section>
+
+            <section id="tab-system" class="tab-pane">
+                <div class="card mb-4">
+                    <div class="card-header flex-between">
+                        <div>
+                            <h2 class="card-title">صحة النظام والنسخ الاحتياطي</h2>
+                            <p class="card-subtitle">قياسات حقيقية من الجهاز: حجم قاعدة البيانات، الملفات المرفوعة، جلسات الواتساب، وآخر نسخة احتياطية.</p>
+                        </div>
+                        <div class="system-actions">
+                            <button type="button" class="btn btn-sm btn-secondary" onclick="loadSystemStatus(true)">
+                                <i class="fa-solid fa-rotate"></i> تحديث
+                            </button>
+                            <button type="button" class="btn btn-sm btn-primary" id="btnRunBackup" onclick="runSystemBackup(this)">
+                                <i class="fa-solid fa-hard-drive"></i> نسخة احتياطية الآن
+                            </button>
+                        </div>
+                    </div>
+                    <div class="stats-grid" id="systemStatsGrid">
+                        <div class="stat-card">
+                            <div class="stat-icon icon-emerald"><i class="fa-solid fa-database"></i></div>
+                            <div class="stat-info">
+                                <span class="stat-label">قاعدة البيانات</span>
+                                <h3 class="stat-value" id="sysDbSize">--</h3>
+                            </div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-icon icon-blue"><i class="fa-solid fa-paperclip"></i></div>
+                            <div class="stat-info">
+                                <span class="stat-label">الملفات المرفوعة</span>
+                                <h3 class="stat-value" id="sysUploadsSize">--</h3>
+                            </div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-icon icon-purple"><i class="fa-solid fa-clock-rotate-left"></i></div>
+                            <div class="stat-info">
+                                <span class="stat-label">آخر نسخة احتياطية</span>
+                                <h3 class="stat-value" id="sysLastBackup">--</h3>
+                            </div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-icon icon-cyan"><i class="fa-solid fa-key"></i></div>
+                            <div class="stat-info">
+                                <span class="stat-label">أرقام الترخيص المستخدمة</span>
+                                <h3 class="stat-value" id="sysLicenseNumbers">--</h3>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="system-grid">
+                    <div class="card">
+                        <div class="card-header">
+                            <h2 class="card-title">تفاصيل الترخيص والجهاز</h2>
+                        </div>
+                        <dl class="system-facts" id="systemLicenseFacts">
+                            <div><dt>الحالة</dt><dd id="sysLicenseState">--</dd></div>
+                            <div><dt>الباقة</dt><dd id="sysLicensePackage">--</dd></div>
+                            <div><dt>ينتهي في</dt><dd id="sysLicenseExpiry">--</dd></div>
+                            <div><dt>الأجهزة المسجلة</dt><dd id="sysLicenseDevices">--</dd></div>
+                            <div><dt>مساحة القرص المتاحة</dt><dd id="sysDiskFree">--</dd></div>
+                        </dl>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header">
+                            <h2 class="card-title">الصيانة والاحتفاظ بالبيانات</h2>
+                        </div>
+                        <p class="card-subtitle">يحذف سجل الإرسال الأقدم من المدة المحددة، وينظف الملفات المرفوعة غير المستخدمة في أي حملة أو رسالة (الأحدث من يوم لا يُمس).</p>
+                        <div class="system-form-row">
+                            <label for="sysLogRetention">الاحتفاظ بسجل الإرسال (بالأيام)</label>
+                            <input type="number" id="sysLogRetention" class="form-input" min="7" max="3650" step="1" value="90">
+                        </div>
+                        <div class="system-actions">
+                            <button type="button" class="btn btn-sm btn-secondary" id="btnSaveRetention" onclick="saveSystemRetention(this)">حفظ المدة</button>
+                            <button type="button" class="btn btn-sm btn-primary" id="btnRunCleanup" onclick="runSystemCleanup(this)">تنظيف الآن</button>
+                        </div>
+                        <p class="system-result" id="sysMaintenanceResult" role="status" aria-live="polite"></p>
+                    </div>
+                </div>
+
+                <div class="card mb-4" id="systemInterruptedCard" hidden>
+                    <div class="card-header">
+                        <h2 class="card-title">حملات كانت متوقفة عند إغلاق البرنامج</h2>
+                    </div>
+                    <p class="card-subtitle">تستأنف هذه الحملات تلقائياً بمجرد عودة اتصال الرقم الخاص بها، من نفس نقطة التوقف.</p>
+                    <div class="table-wrap">
+                        <table class="data-table">
+                            <thead><tr><th>الحملة</th><th>الرقم</th><th>التقدم</th><th>كانت مجدولة</th></tr></thead>
+                            <tbody id="systemInterruptedBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header flex-between">
+                        <div>
+                            <h2 class="card-title">النسخ الاحتياطية المحفوظة</h2>
+                            <p class="card-subtitle">يُحتفظ بآخر <span id="sysBackupKeep">7</span> نسخ داخل مجلد <code>data/backups</code>، وتُحذف الأقدم تلقائياً.</p>
+                        </div>
+                        <button type="button" class="btn btn-sm btn-secondary" onclick="openBackupFolderHint()">أين النسخ؟</button>
+                    </div>
+                    <div class="table-wrap">
+                        <table class="data-table">
+                            <thead><tr><th>التاريخ</th><th>السبب</th><th>الحجم</th><th>جلسات الواتساب</th><th>الحالة</th></tr></thead>
+                            <tbody id="systemBackupsBody">
+                                <tr><td colspan="5" class="empty-cell">جارٍ التحميل…</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header"><h2 class="card-title">إعدادات الأمان الحالية</h2></div>
+                    <ul class="system-checklist">
+                        <li><i class="fa-solid fa-check"></i> الخادم يستمع على <code>127.0.0.1</code> فقط (لا يُفتح على شبكة الواي فاي).</li>
+                        <li><i class="fa-solid fa-check"></i> الطلبات القادمة من مصادر خارجية مرفوضة (حماية من CSRF).</li>
+                        <li><i class="fa-solid fa-check"></i> محددات معدل على التفعيل ودخول الإدارة ورفع الملفات.</li>
+                        <li><i class="fa-solid fa-check"></i> سقف الأرقام في الترخيص مُطبَّق على الخادم عند إضافة أي رقم.</li>
+                        <li><i class="fa-solid fa-check"></i> الوقت مضبوط على منطقة <code>Africa/Cairo</code> مهما كان إعداد الجهاز.</li>
+                    </ul>
                 </div>
             </section>
         </main>
@@ -1427,7 +1865,7 @@ I am a business merchant in Egypt using this phone number for daily commercial c
                 <button class="modal-close" onclick="closeModal('accountQRModal')">&times;</button>
             </div>
             <div class="p-3">
-                <p class="subtitle mb-3">افتح واتساب من هذا الهاتف ⬅️ الأجهزة المرتبطة ⬅️ ربط جهاز، وامسح الرمز أدناه:</p>
+                <p class="subtitle mb-3">افتح واتساب من هذا الهاتف ← الأجهزة المرتبطة ← ربط جهاز، وامسح الرمز أدناه:</p>
                 <div class="qr-wrapper mx-auto">
                     <img id="modalQRImage" src="" alt="WhatsApp QR Code" style="display:none;">
                     <div id="modalQRLoading" class="qr-loading">
@@ -1491,7 +1929,7 @@ I am a business merchant in Egypt using this phone number for daily commercial c
             <div class="tags-manager-body">
                 <form id="addTagForm" onsubmit="handleAddTag(event)" class="add-tag-bar">
                     <input type="text" id="newTagName" placeholder="اسم التصنيف الجديد (مثال: عميل VIP)" required>
-                    <input type="color" id="newTagColor" value="#3b82f6" title="اختر لون التصنيف">
+                    <input type="color" id="newTagColor" value="#1e4c3c" title="اختر لون التصنيف">
                     <button type="submit" class="btn btn-primary"><i class="fa-solid fa-plus"></i> إضافة</button>
                 </form>
                 <div class="tags-list" id="tagsManagerList"></div>
@@ -1620,12 +2058,12 @@ I am a business merchant in Egypt using this phone number for daily commercial c
                     <div class="form-group">
                         <label>الجمهور المستهدف (المستلمين):</label>
                         <select id="campTargetType" onchange="toggleCampaignTargetUI(); applySafetyProfileByAudience(); updateCampTargetPreview();">
-                            <option value="saved_only">🟢 المسجلين في هاتفي بالاسم فقط (الأكثر أماناً بنسبة 100% لتفادي الحظر)</option>
-                            <option value="all">🎯 كل جهات الاتصال المسجلة وغير المسجلة</option>
-                            <option value="groups">👥 إرسال لكل مجموعات هذا الرقم (الجروبات)</option>
-                            <option value="tag">🏷️ حسب تصنيف معين للعملاء</option>
+                            <option value="saved_only">المسجلين في هاتفي بالاسم فقط (الأكثر أماناً بنسبة 100% لتفادي الحظر)</option>
+                            <option value="all">كل جهات الاتصال المسجلة وغير المسجلة</option>
+                            <option value="groups">إرسال لكل مجموعات هذا الرقم (الجروبات)</option>
+                            <option value="tag">حسب تصنيف معين للعملاء</option>
                         </select>
-                        <div id="campSafetyProfileBanner" style="margin-top:6px; font-size:0.8rem; padding:6px 10px; border-radius:6px; background:rgba(16,185,129,0.12); color:#10b981; display:flex; align-items:center; gap:6px;">
+                        <div id="campSafetyProfileBanner" style="margin-top:6px; font-size:0.8rem; padding:6px 10px; border-radius:6px; background:var(--tint-success-soft); color:var(--color-success); display:flex; align-items:center; gap:6px;">
                             <i class="fa-solid fa-shield-check"></i> <span>مستوى الأمان: عالي (جمهور مسجل بالاسم)</span>
                         </div>
                     </div>
@@ -1637,49 +2075,49 @@ I am a business merchant in Egypt using this phone number for daily commercial c
                 </div>
 
                 <!-- Anti-Duplication & Exclude Messaged Setting -->
-                <div class="settings-subcard" style="background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 10px; padding: 12px 14px; margin-bottom: 14px;">
+                <div class="settings-subcard" style="background: var(--tint-success-soft); border: 1px solid var(--tint-success-border); border-radius: 10px; padding: 12px 14px; margin-bottom: 14px;">
                     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
                         <label style="display:flex; align-items:center; gap:10px; cursor:pointer; font-weight:700; color:var(--text-primary); font-size:0.92rem; margin:0;">
-                            <input type="checkbox" id="campExcludeMessaged" style="width:18px; height:18px; accent-color:#10b981; cursor:pointer;" onchange="updateCampTargetPreview()">
+                            <input type="checkbox" id="campExcludeMessaged" style="width:18px; height:18px; accent-color:var(--color-success); cursor:pointer;" onchange="updateCampTargetPreview()">
                             <span><i class="fa-solid fa-user-shield text-emerald"></i> استبعاد من تم مراسلتهم مسبقاً (إرسال للعملاء الجدد فقط لمنع التكرار)</span>
                         </label>
-                        <span class="badge" id="campExcludeBadge" style="background:rgba(16,185,129,0.2); color:#10b981; font-size:0.75rem; padding:3px 8px; border-radius:6px; font-weight:700;">منع التكرار</span>
+                        <span class="badge" id="campExcludeBadge" style="background:var(--tint-success-soft); color:var(--color-success); font-size:0.75rem; padding:3px 8px; border-radius:6px; font-weight:700;">منع التكرار</span>
                     </div>
-                    <small class="form-hint mt-1" style="display:block; color:var(--text-muted); font-size:0.78rem;">
+                    <small class="form-hint mt-1" style="display:block; color:var(--color-muted); font-size:0.78rem;">
                         <i class="fa-solid fa-circle-check text-emerald"></i> فحص تلقائي لاستبعاد أي جهة اتصال أُرسل لها من قبل، وضمان عدم تكرار إرسال نفس العرض أو الحملة لنفس الشخص.
                     </small>
                 </div>
 
                 <!-- Audience Volume & Limiting (Exact Count or Percentage) -->
-                <div class="settings-subcard" style="background: rgba(59, 130, 246, 0.06); border: 1px solid rgba(59, 130, 246, 0.25); border-radius: 10px; padding: 12px 14px; margin-bottom: 16px;">
-                    <div class="settings-subcard-title" style="color:var(--cyan); font-weight:700; margin-bottom:10px; display:flex; align-items:center; gap:6px;">
+                <div class="settings-subcard" style="background: var(--tint-accent-soft); border: 1px solid var(--tint-accent-soft); border-radius: 10px; padding: 12px 14px; margin-bottom: 16px;">
+                    <div class="settings-subcard-title" style="color:var(--color-accent); font-weight:700; margin-bottom:10px; display:flex; align-items:center; gap:6px;">
                         <i class="fa-solid fa-sliders"></i> تحديد كمية أو نسبة الإرسال (حجم الحملة):
                     </div>
                     <div class="grid-2-col" style="align-items:flex-end;">
                         <div class="form-group mb-0">
                             <label style="font-size:0.83rem;">نوع التحديد:</label>
                             <select id="campLimitType" onchange="handleCampLimitTypeChange()">
-                                <option value="all">🚀 إرسال لكامل الجمهور المتاح بالكامل</option>
-                                <option value="count">🔢 إرسال لعدد محدد فقط (مثلاً أول 100 أو 200 عميل)</option>
-                                <option value="percent">📊 إرسال بنسبة مئوية % (مثلاً 25% أو 50% من الجمهور)</option>
+                                <option value="all">إرسال لكامل الجمهور المتاح بالكامل</option>
+                                <option value="count">إرسال لعدد محدد فقط (مثلاً أول 100 أو 200 عميل)</option>
+                                <option value="percent">إرسال بنسبة مئوية % (مثلاً 25% أو 50% من الجمهور)</option>
                             </select>
                         </div>
                         <div class="form-group mb-0" id="campLimitValueWrapper" style="display:none;">
                             <label id="campLimitValueLabel" style="font-size:0.83rem;">العدد المطلوب:</label>
                             <div style="position:relative; display:flex; align-items:center;">
                                 <input type="number" id="campLimitValue" min="1" value="100" style="padding-left:55px;" oninput="updateCampTargetPreview()">
-                                <span id="campLimitSuffix" style="position:absolute; left:12px; font-size:0.8rem; color:var(--text-muted); font-weight:700;">عميل</span>
+                                <span id="campLimitSuffix" style="position:absolute; left:12px; font-size:0.8rem; color:var(--color-muted); font-weight:700;">عميل</span>
                             </div>
                         </div>
                     </div>
 
                     <!-- Live Target Preview Box -->
-                    <div class="mt-3 p-2" id="campTargetPreviewBox" style="background:rgba(0,0,0,0.35); border-radius:8px; border:1px solid rgba(255,255,255,0.08); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                    <div class="mt-3 p-2" id="campTargetPreviewBox" style="background:var(--color-paper-0); border-radius:8px; border:1px solid var(--color-rule); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
                         <div style="font-size:0.86rem; color:var(--text-primary);">
                             <i class="fa-solid fa-bullseye text-cyan"></i> إجمالي الجمهور المستهدف فعلياً:
-                            <strong id="campTargetFinalCount" style="color:#10b981; font-size:1.15rem; margin-right:4px;">0</strong> جهة اتصال
+                            <strong id="campTargetFinalCount" style="color:var(--color-success); font-size:1.15rem; margin-right:4px;">0</strong> جهة اتصال
                         </div>
-                        <div id="campTargetBreakdownText" style="font-size:0.76rem; color:var(--text-muted);">
+                        <div id="campTargetBreakdownText" style="font-size:0.76rem; color:var(--color-muted);">
                             (جاري حساب الأرقام...)
                         </div>
                     </div>
@@ -1710,18 +2148,19 @@ I am a business merchant in Egypt using this phone number for daily commercial c
                     
                     <!-- Safety Snippets & CTA Bar -->
                     <div class="safety-snippets-bar mt-2 mb-2" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-                        <span style="font-size:0.78rem; color:var(--text-muted); font-weight:700;"><i class="fa-solid fa-shield-halved text-emerald"></i> صيغ الأمان وحماية الخط:</span>
-                        <button type="button" class="btn btn-sm btn-outline" onclick="appendTwoWayChatCTA()" style="font-size:0.75rem; padding:3px 8px; border-color:rgba(16,185,129,0.4); color:#10b981;" title="يجعل العميل يرد عليك بكلمة 'تم'، مما يسقط شريط الحظر والإبلاغ عن رقمك نهائياً">
+                        <span style="font-size:0.78rem; color:var(--color-muted); font-weight:700;"><i class="fa-solid fa-shield-halved text-emerald"></i> صيغ الأمان وحماية الخط:</span>
+                        <button type="button" class="btn btn-sm btn-outline" onclick="appendTwoWayChatCTA()" style="font-size:0.75rem; padding:3px 8px; border-color:var(--tint-success-border); color:var(--color-success);" title="يجعل العميل يرد عليك بكلمة 'تم'، مما يسقط شريط الحظر والإبلاغ عن رقمك نهائياً">
                             <i class="fa-solid fa-reply"></i> + طلب الرد بـ (تم) لإلغاء شريط الإبلاغ
                         </button>
-                        <button type="button" class="btn btn-sm btn-outline" onclick="appendSaveContactCTA()" style="font-size:0.75rem; padding:3px 8px; border-color:rgba(59,130,246,0.4); color:#60a5fa;" title="يطلب من العميل حفظ رقمك لتثبيت المحادثة">
+                        <button type="button" class="btn btn-sm btn-outline" onclick="appendSaveContactCTA()" style="font-size:0.75rem; padding:3px 8px; border-color:var(--tint-accent-soft); color:var(--color-accent);" title="يطلب من العميل حفظ رقمك لتثبيت المحادثة">
                             <i class="fa-solid fa-address-book"></i> + طلب حفظ الرقم في الهاتف
                         </button>
                     </div>
 
                     <div class="quick-emoji-bar">
-                        <span class="emoji-bar-label"><i class="fa-regular fa-face-smile"></i> إيموجي سريع:</span>
-                        <div class="emoji-list">
+                        <details class="emoji-picker">
+                            <summary title="إضافة إيموجي"><i class="fa-regular fa-face-smile" aria-hidden="true"></i><span class="visually-hidden">إيموجي سريع</span></summary>
+                            <div class="emoji-grid">
                             <button type="button" class="btn-emoji" onclick="insertEmoji('campSingleMsg', '🐔')">🐔</button>
                             <button type="button" class="btn-emoji" onclick="insertEmoji('campSingleMsg', '🍗')">🍗</button>
                             <button type="button" class="btn-emoji" onclick="insertEmoji('campSingleMsg', '⭐')">⭐</button>
@@ -1734,18 +2173,19 @@ I am a business merchant in Egypt using this phone number for daily commercial c
                             <button type="button" class="btn-emoji" onclick="insertEmoji('campSingleMsg', '📢')">📢</button>
                             <button type="button" class="btn-emoji" onclick="insertEmoji('campSingleMsg', '👍')">👍</button>
                             <button type="button" class="btn-emoji" onclick="insertEmoji('campSingleMsg', '💯')">💯</button>
-                        </div>
+                            </div>
+                        </details>
                     </div>
-                    <small class="form-hint"><i class="fa-solid fa-circle-check text-emerald"></i> ملاحظة: النص يحافظ على الأسعار والمنتجات كما كتبتها، مع تغيير الشكل والرموز وتشفير البصمة تلقائياً لكل مستلم.</small>
+                    <small class="form-hint"><i class="fa-solid fa-circle-check text-emerald"></i> ملاحظة: يتم اختيار أحد بدائل Spintax واستبدال المتغيرات مع الحفاظ على نصك ورموزه التعبيرية.</small>
                     
                     <!-- Live Polymorphic Preview Trigger -->
                     <div class="mt-2 mb-1">
-                        <button type="button" class="btn btn-sm btn-secondary" onclick="previewPolymorphicVariations()" style="font-size:0.82rem; width:100%; border:1px dashed var(--cyan); color:var(--cyan); background:rgba(6,182,212,0.06); padding:8px 12px; border-radius:8px;">
+                        <button type="button" class="btn btn-sm btn-secondary" onclick="previewPolymorphicVariations()" style="font-size:0.82rem; width:100%; border:1px dashed var(--color-accent); color:var(--color-accent); background:var(--tint-accent-soft); padding:8px 12px; border-radius:8px;">
                             <i class="fa-solid fa-wand-magic-sparkles"></i> <strong>معاينة أشكال وصيغ التنويع الحية (شاهد كيف ستصل لـ 3 عملاء مختلفين بأشكال وصيغ فريدة)</strong>
                         </button>
-                        <div id="polymorphicPreviewArea" style="display:none; margin-top:10px; background:rgba(0,0,0,0.35); border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:12px;">
+                        <div id="polymorphicPreviewArea" style="display:none; margin-top:10px; background:var(--color-paper-0); border:1px solid var(--color-rule); border-radius:10px; padding:12px;">
                             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-                                <strong style="color:var(--cyan); font-size:0.85rem;"><i class="fa-solid fa-shapes"></i> نماذج واقعية لتغيير الشكل والصيغة لكل مستلم:</strong>
+                                <strong style="color:var(--color-accent); font-size:0.85rem;"><i class="fa-solid fa-shapes"></i> معاينة النص بعد تطبيق التنويع:</strong>
                                 <button type="button" class="action-btn" onclick="previewPolymorphicVariations()" title="توليد نماذج أخرى جديدة"><i class="fa-solid fa-rotate-right"></i> تنويع جديد</button>
                             </div>
                             <div id="polymorphicSamplesGrid" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap:10px;">
@@ -1762,9 +2202,9 @@ I am a business merchant in Egypt using this phone number for daily commercial c
                         <input type="file" id="campMediaInput" accept="image/*,video/*" style="display:none;" onchange="handleMediaSelected(this, 'campMediaPreview', 'campMediaPath', 'campMediaPlaceholder', 'campMediaImg', 'campMediaName')">
                         <input type="hidden" id="campMediaPath">
                         <div class="media-upload-placeholder" id="campMediaPlaceholder">
-                            <i class="fa-solid fa-cloud-arrow-up" style="font-size:1.6rem; color:var(--cyan); margin-bottom:6px;"></i>
+                            <i class="fa-solid fa-cloud-arrow-up" style="font-size:1.6rem; color:var(--color-accent); margin-bottom:6px;"></i>
                             <div style="font-size:0.88rem; font-weight:600; color:var(--text-main);">انقر لرفع صورة الحملة أو بنر العرض الترويجي</div>
-                            <div style="font-size:0.75rem; color:var(--text-muted); margin-top:2px;">سيتم إرسال الصورة للمستلمين مع النص التوضيحي (Caption) المشفر رقمياً لتفادي حظر واتساب</div>
+                            <div style="font-size:0.75rem; color:var(--color-muted); margin-top:2px;">سيتم إرسال الصورة للمستلمين مع النص التوضيحي (Caption) المشفر رقمياً لتفادي حظر واتساب</div>
                         </div>
                         <div class="media-upload-preview" id="campMediaPreview" style="display:none;">
                             <img src="" id="campMediaImg" alt="بنر الحملة">
@@ -1833,17 +2273,17 @@ I am a business merchant in Egypt using this phone number for daily commercial c
 
                     <div class="mt-2">
                         <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:0.88rem; font-weight:700; color:var(--text-primary);">
-                            <input type="checkbox" id="campAutoSpin" checked style="width:18px; height:18px; accent-color:#10b981;">
+                            <input type="checkbox" id="campAutoSpin" checked style="width:18px; height:18px; accent-color:var(--color-success);">
                             <span><i class="fa-solid fa-wand-magic-sparkles text-emerald"></i> تفعيل محرك التحوير وتغيير الشكل التلقائي لكل رسالة (Polymorphic Engine) لمنع حظر واتساب نهائياً.</span>
                         </label>
-                        <small class="form-hint" style="display:block; margin-right:26px; color:var(--text-muted); font-size:0.78rem;">
+                        <small class="form-hint" style="display:block; margin-right:26px; color:var(--color-muted); font-size:0.78rem;">
                             يقوم النظام تلقائياً بتغيير البدايات، الخواتيم، الرموز، النقاط، تبديل المترادفات وتغيير بصمة الصورة، بحيث لا تخرج رسالتان متطابقتان لسيرفرات واتساب نهائياً.
                         </small>
                     </div>
                 </div>
 
                 <!-- Off-Hours Warning Notice -->
-                <div id="campOffHoursWarning" class="p-2 mb-3 mt-2" style="display:none; background:rgba(245,158,11,0.12); border:1px solid rgba(245,158,11,0.3); border-radius:8px; font-size:0.8rem; color:#fbbf24;">
+                <div id="campOffHoursWarning" class="p-2 mb-3 mt-2" style="display:none; background:var(--tint-accent2-soft); border:1px solid var(--tint-accent2-soft); border-radius:8px; font-size:0.8rem; color:var(--color-warning);">
                     <i class="fa-solid fa-moon"></i> <span id="campOffHoursWarningText">تنبيه: الوقت الحالي خارج ساعات الذروة الموصى بها. الإرسال في أوقات متأخرة قد يزيد احتمالية قيام الزبائن بحظر الرقم.</span>
                 </div>
 
@@ -1875,7 +2315,7 @@ I am a business merchant in Egypt using this phone number for daily commercial c
                         <strong id="gSendGroupName">اسم المجموعة</strong>
                         <span id="gSendAccountName" class="target-phone">الرقم التابع له</span>
                     </div>
-                    <span id="gSendMembersCount" class="badge-members" style="background:rgba(6,182,212,0.15); color:var(--cyan); padding:4px 10px; border-radius:6px; font-size:0.8rem; font-weight:700;">0 عضو</span>
+                    <span id="gSendMembersCount" class="badge-members" style="background:var(--tint-accent-soft); color:var(--color-accent); padding:4px 10px; border-radius:6px; font-size:0.8rem; font-weight:700;">0 عضو</span>
                 </div>
 
                 <div class="form-group">
@@ -1884,8 +2324,9 @@ I am a business merchant in Egypt using this phone number for daily commercial c
                     
                     <!-- Quick Emoji Bar -->
                     <div class="quick-emoji-bar">
-                        <span class="emoji-bar-label"><i class="fa-regular fa-face-smile"></i> إيموجي سريع:</span>
-                        <div class="emoji-list">
+                        <details class="emoji-picker">
+                            <summary title="إضافة إيموجي"><i class="fa-regular fa-face-smile" aria-hidden="true"></i><span class="visually-hidden">إيموجي سريع</span></summary>
+                            <div class="emoji-grid">
                             <button type="button" class="btn-emoji" onclick="insertEmoji('gSendMessageText', '🐔')">🐔</button>
                             <button type="button" class="btn-emoji" onclick="insertEmoji('gSendMessageText', '🍗')">🍗</button>
                             <button type="button" class="btn-emoji" onclick="insertEmoji('gSendMessageText', '⭐')">⭐</button>
@@ -1898,7 +2339,8 @@ I am a business merchant in Egypt using this phone number for daily commercial c
                             <button type="button" class="btn-emoji" onclick="insertEmoji('gSendMessageText', '📢')">📢</button>
                             <button type="button" class="btn-emoji" onclick="insertEmoji('gSendMessageText', '👍')">👍</button>
                             <button type="button" class="btn-emoji" onclick="insertEmoji('gSendMessageText', '💯')">💯</button>
-                        </div>
+                            </div>
+                        </details>
                     </div>
                 </div>
 
@@ -1909,9 +2351,9 @@ I am a business merchant in Egypt using this phone number for daily commercial c
                         <input type="file" id="groupMediaInput" accept="image/*,video/*" style="display:none;" onchange="handleMediaSelected(this, 'groupMediaPreview', 'groupMediaPath', 'groupMediaPlaceholder', 'groupMediaImg', 'groupMediaName')">
                         <input type="hidden" id="groupMediaPath">
                         <div class="media-upload-placeholder" id="groupMediaPlaceholder">
-                            <i class="fa-solid fa-cloud-arrow-up" style="font-size:1.6rem; color:var(--cyan); margin-bottom:6px;"></i>
+                            <i class="fa-solid fa-cloud-arrow-up" style="font-size:1.6rem; color:var(--color-accent); margin-bottom:6px;"></i>
                             <div style="font-size:0.88rem; font-weight:600; color:var(--text-main);">انقر لرفع صورة أو بنر العرض لإرساله في الجروب</div>
-                            <div style="font-size:0.75rem; color:var(--text-muted); margin-top:2px;">يدعم إرسال صور العروض والأسعار مع النص كـ Caption في الجروب</div>
+                            <div style="font-size:0.75rem; color:var(--color-muted); margin-top:2px;">يدعم إرسال صور العروض والأسعار مع النص كـ Caption في الجروب</div>
                         </div>
                         <div class="media-upload-preview" id="groupMediaPreview" style="display:none;">
                             <img src="" id="groupMediaImg" alt="صورة الجروب">
@@ -1937,5 +2379,9 @@ I am a business merchant in Egypt using this phone number for daily commercial c
 
     <!-- Scripts -->
     <script src="/js/app.js"></script>
+    <script src="/js/ui.js"></script>
+    <script src="/js/system.js"></script>
+    <script src="/js/insights.js"></script>
+    <script src="/js/license.js"></script>
 </body>
 </html>

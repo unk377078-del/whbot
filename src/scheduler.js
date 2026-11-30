@@ -2,6 +2,7 @@ const cron = require('node-cron');
 const fs = require('fs');
 const path = require('path');
 const db = require('./database');
+const licensing = require('./licensing');
 const whatsappService = require('./whatsapp');
 const PolymorphicEngine = require('./polymorphicEngine');
 
@@ -31,6 +32,7 @@ class SchedulerService {
 
     async checkPendingCampaigns() {
         if (this.isProcessingLoop) return;
+        if (!licensing.getLicenseStatus().active) return;
         this.isProcessingLoop = true;
 
         try {
@@ -48,6 +50,31 @@ class SchedulerService {
                         console.error(`Error running campaign ${id}:`, err);
                     });
                 }
+            }
+
+            // Crash recovery: a campaign left in 'running' without a live job was
+            // interrupted (app closed, power loss, crash). Resume it once its
+            // account is back online; runCampaign continues from sent+failed.
+            const interrupted = db.db.prepare(`
+                SELECT id, account_id, title FROM campaigns WHERE status = 'running'
+            `).all();
+
+            for (const campaign of interrupted) {
+                const id = Number(campaign.id);
+                if (this.activeCampaignJobs.has(id)) continue;
+
+                const accountStatus = whatsappService.getStatus(Number(campaign.account_id) || 1);
+                if (!accountStatus || !accountStatus.isConnected) continue;
+
+                console.log(`[Recovery] Campaign #${id} "${campaign.title}" was interrupted. Resuming from last saved position...`);
+                this.emit('campaign_status_changed', {
+                    campaignId: id,
+                    status: 'running',
+                    message: 'تم استئناف الحملة تلقائياً بعد إعادة تشغيل البرنامج.'
+                });
+                this.runCampaign(id).catch(err => {
+                    console.error(`[Recovery] Could not resume campaign ${id}:`, err.message);
+                });
             }
         } catch (err) {
             console.error('Error in campaign scheduler loop:', err);
@@ -198,35 +225,10 @@ class SchedulerService {
         return result;
     }
 
-    // Invisible Anti-Ban Mutator (Injects zero-width non-joiners to alter SHA-256 hash without visible changes)
-    injectInvisibleAntiBanSalt(text) {
-        if (!text) return text;
-        const zeroWidthChars = ['\u200B', '\u200C', '\u200D', '\uFEFF'];
-        const words = text.split(' ');
-        if (words.length <= 1) {
-            return text + zeroWidthChars[Math.floor(Math.random() * zeroWidthChars.length)];
-        }
-        
-        // Randomly inject invisible characters between words
-        const mutated = words.map((w, idx) => {
-            if (idx > 0 && Math.random() < 0.45) {
-                const char = zeroWidthChars[Math.floor(Math.random() * zeroWidthChars.length)];
-                return char + w;
-            }
-            return w;
-        });
-
-        // Add tail signature
-        const tailSalt = zeroWidthChars[Math.floor(Math.random() * zeroWidthChars.length)] + 
-                         zeroWidthChars[Math.floor(Math.random() * zeroWidthChars.length)];
-
-        return mutated.join(' ') + tailSalt;
-    }
-
     formatPersonalizedMessage(rawText, contact, autoSpin = 1) {
         if (!rawText) return '';
 
-        // If autoSpin is active, invoke full polymorphic variation engine (synonyms, formatting, openings, bullets, zero-width)
+        // If autoSpin is active, invoke the full message variation engine.
         if (autoSpin) {
             return PolymorphicEngine.transform(rawText, contact, {
                 fullPolymorphism: true,
@@ -342,6 +344,13 @@ class SchedulerService {
             if (checkCancellation()) {
                 console.log(`Campaign #${campaignId} cancelled before contact index ${i}. Halting.`);
                 this.activeCampaignJobs.delete(campaignId);
+                return;
+            }
+
+            if (!licensing.getLicenseStatus().active) {
+                console.warn(`[License Guard] License expired mid-campaign #${campaignId}. Pausing.`);
+                this.pauseCampaign(campaignId);
+                this.emit('license_status_changed', licensing.getLicenseStatus());
                 return;
             }
 

@@ -1,25 +1,75 @@
 {
   "name": "whbot",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "WHBot Pro - إدارة حسابات وحملات الواتساب وتصنيف العملاء",
+  "main": "desktop/main.js",
+  "engines": {
+    "node": "22.x"
+  },
   "scripts": {
     "start": "node src/server.js",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "desktop": "electron .",
+    "dist": "electron-builder --win",
+    "db:migrate": "node --env-file=.env scripts/db-migrate.mjs",
+    "license": "node src/licenseAdmin.js",
+    "test": "node --test \"test/*.test.js\"",
+    "check": "node scripts/check-syntax.js"
   },
   "keywords": [],
-  "author": "",
+  "author": "WHBot",
   "license": "ISC",
   "type": "commonjs",
+  "build": {
+    "appId": "com.whbot.pro",
+    "productName": "WHBot Pro",
+    "asar": false,
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "desktop/**/*",
+      "src/**/*",
+      "public/**/*",
+      "api/**/*",
+      "package.json",
+      "node_modules/**/*",
+      "!**/*.md",
+      "!**/*.map"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "WHBot Pro"
+    }
+  },
   "dependencies": {
     "@whiskeysockets/baileys": "^7.0.0-rc14",
     "cors": "^2.8.6",
     "express": "^5.3.0",
+    "firebase-admin": "^13.0.0",
     "multer": "^2.5.0",
     "node-cron": "^4.6.0",
+    "pg": "8.23.1",
     "pino": "^10.4.0",
     "qrcode": "^1.5.4",
     "socket.io": "^4.8.4",
     "xlsx": "^0.18.5"
+  },
+  "devDependencies": {
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0"
   }
 }
