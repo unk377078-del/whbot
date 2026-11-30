@@ -149,7 +149,6 @@ db.exec(`
     CREATE INDEX IF NOT EXISTS idx_contacts_acc_group_id ON contacts(account_id, is_group, id DESC);
     CREATE INDEX IF NOT EXISTS idx_contacts_acc_tag ON contacts(account_id, tag);
     CREATE INDEX IF NOT EXISTS idx_contacts_acc_phone ON contacts(account_id, phone);
-    CREATE INDEX IF NOT EXISTS idx_contacts_acc_msg_count ON contacts(account_id, messages_sent_count);
     CREATE INDEX IF NOT EXISTS idx_logs_acc_status_time ON campaign_logs(account_id, status, sent_at);
     CREATE INDEX IF NOT EXISTS idx_campaigns_acc_status ON campaigns(account_id, status);
     CREATE INDEX IF NOT EXISTS idx_auto_replies_acc_active ON auto_replies(account_id, is_active);
@@ -163,6 +162,8 @@ try { db.exec('ALTER TABLE campaign_logs ADD COLUMN media_path TEXT;'); } catch 
 try { db.exec('ALTER TABLE campaigns ADD COLUMN is_rotation INTEGER DEFAULT 0;'); } catch (e) {}
 try { db.exec('ALTER TABLE campaigns ADD COLUMN rotation_accounts TEXT DEFAULT "";'); } catch (e) {}
 try { db.exec('ALTER TABLE contacts ADD COLUMN messages_sent_count INTEGER DEFAULT 0;'); } catch (e) {}
+// Built after the column exists: a first-run database has no messages_sent_count yet.
+try { db.exec('CREATE INDEX IF NOT EXISTS idx_contacts_acc_msg_count ON contacts(account_id, messages_sent_count);'); } catch (e) {}
 try { db.exec('ALTER TABLE contacts ADD COLUMN last_message_at TEXT DEFAULT NULL;'); } catch (e) {}
 try { db.exec('ALTER TABLE inbox_messages ADD COLUMN wa_message_id TEXT;'); } catch (e) {}
 try { db.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_inbox_wa_msg ON inbox_messages(account_id, wa_message_id) WHERE wa_message_id IS NOT NULL;"); } catch (e) {}
